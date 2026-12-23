@@ -19,7 +19,7 @@ export default async function Roster() {
      ORDER BY (a.approval_status = 'pending') DESC, a.index_number`, [admin.cohort_id, superAdmin]
   );
   return <Shell role={admin.role} consolePage>
-    <header><p className="eyebrow">{superAdmin ? 'Platform administration' : `${admin.cohort_name} administration`}</p><h1>Student roster</h1><Link className="workspace-inline-link" href="/admin/schedule">Class publishing</Link></header>
+    <header><p className="eyebrow">{superAdmin ? 'Platform administration' : `${admin.cohort_name} administration`}</p><h1>Student roster</h1><Link className="workspace-inline-link" href="/admin/schedule">Class publishing</Link><Link className="workspace-inline-link ml-4" href="/admin/groups">PBL groups</Link></header>
     <div className={superAdmin ? 'mt-6' : 'workspace-grid'}>
       <section className="panel" aria-labelledby="roster">
         <h2 id="roster">Student registrations</h2>

@@ -13,7 +13,9 @@ try {
   await db.query(
     `INSERT INTO accounts (cohort_id, index_number, display_name, role, password_hash)
      VALUES ('demo-a', 'DEMO-ADMIN', 'Demo Administrator', 'admin', $1),
-            ('demo-b', 'DEMO-OTHER', 'Demo Student B', 'student', $1)
+            ('demo-b', 'DEMO-OTHER', 'Demo Student B', 'student', $1),
+            ('demo-a', 'DEMO-PBL', 'Demo PBL Student', 'student', $1),
+            ('demo-a', 'DEMO-PEER', 'Demo PBL Peer', 'student', $1)
      ON CONFLICT (index_number) DO NOTHING`, [password]
   );
   const code = createHash('sha256').update('fictional-activation-code').digest('hex');
