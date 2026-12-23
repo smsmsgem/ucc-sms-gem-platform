@@ -4,7 +4,7 @@ import { join } from 'node:path';
 export const archiveDirectory = join(process.cwd(), 'reference', 'original');
 
 const workerRegistration = '<script>if("serviceWorker" in navigator && location.protocol!=="file:"){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}</script>';
-const navigationMarker = '</nav><div class="side-note">';
+const navigationMarker = '<div class="side-label">YOUR WORKSPACE</div>';
 const source = readFile(join(archiveDirectory, 'index.html'), 'utf8');
 
 function scriptValue(value: unknown) {
@@ -16,7 +16,7 @@ export async function plannerHtml(account: { namespace: string; name: string; ad
   if (!original.includes(workerRegistration) || !original.includes(navigationMarker)) {
     throw new Error('The original planner archive has changed. Review the authenticated adapter.');
   }
-  const accountLinks = `<nav class="nav" aria-label="Account">
+  const accountLinks = `<nav class="nav legacy-account" aria-label="Account">
     ${account.admin ? '<a class="legacy-account-link" href="/admin/roster">Admin Console</a>' : ''}
     <form action="/planner/sign-out" method="post" id="legacy-sign-out"><button type="submit">Sign out</button></form>
   </nav>`;
@@ -52,8 +52,9 @@ export async function plannerHtml(account: { namespace: string; name: string; ad
     .replaceAll('<script>', `<script nonce="${nonce}">`)
     .replace(/href="(apple-touch-icon\.png|icon-192\.png|icon-512\.png|manifest\.webmanifest)"/g, 'href="/planner/$1"')
     .replace('id="menuBtn">', 'id="menuBtn" aria-label="Open menu">')
-    .replace(navigationMarker, `</nav>${accountLinks}<div class="side-note">`)
+    .replace(navigationMarker, accountLinks + navigationMarker)
     .replace('</head><body><div class="layout">', `<style>
+      .legacy-account{margin-bottom:8px}
       .legacy-account-link{display:block;padding:10px 12px;color:inherit;font-weight:700}
       #legacy-sign-out button{width:100%;text-align:left}
     </style>${bootstrap}</head><body><div class="layout">`)
