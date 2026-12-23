@@ -104,3 +104,6 @@ textarea { resize: vertical; }
 .schedule-weeks { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
 .schedule-weeks a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 .55rem; color: var(--accent); text-decoration: underline; }
 .schedule-fields { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+
+.diagram-controls { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; margin-block: .65rem; }
+.diagram-canvas { display: block; max-width: 100%; height: auto; touch-action: none; background: #f2f7f6; border: 1px solid var(--line); }

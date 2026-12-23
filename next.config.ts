@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next';
 
 const config: NextConfig = {
+  experimental: { serverActions: { bodySizeLimit: '4mb' } },
   serverExternalPackages: ['@electric-sql/pglite', '@node-rs/argon2', 'pg'],
   async headers() {
     return [{

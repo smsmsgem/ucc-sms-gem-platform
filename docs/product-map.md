@@ -38,3 +38,11 @@ The deployment uses additive migration `004_class_schedule.sql`. Apply it before
 Cohort admins create groups and assign active students by index. Members open cases, work through opening, research, review and closure, and capture objectives, research tasks, and secretary minutes. The group calendar holds meetings, study sessions, and dated chair and secretary rotations. A group-only text export includes meeting minutes. The original personal PBL planner and field guide remain available under Workspace. Plain-text case and minute inputs are intended for fictional or de-identified academic cases.
 
 Apply additive migration `005_pbl_groups.sql` before deploying the group workspace. A web rollback retains group membership and case records.
+
+## Saint Alice course library
+
+Cohort admins create public-to-cohort courses under modules and can publish authorized materials. Students keep private course notes, objectives, guides, links, past questions and diagrams alongside class materials. Library attachments accept PDFs, PNGs and JPEGs through 3 MB and are stored in Neon for this release. Downloads always check cohort or owner access. Private readings support folders and saved completion percentages. The personal learning planner remains linked from Courses.
+
+Apply additive migration `006_course_library.sql` before release. Web deployment rollback preserves course and attachment records.
+
+Image diagrams support private pen, highlight, and label marks that can be saved and exported as PNG. Shared diagrams retain separate annotations per student. Deploy this with additive migration `007_diagram_annotations.sql`.
