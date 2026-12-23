@@ -63,7 +63,7 @@ test('class materials and private file access stay scoped', async ({ page, brows
   await student.getByText('Private study diagram', { exact:true }).click();
   await student.getByRole('link', { name:'Annotate diagram' }).click();
   await expect(student.getByRole('button', { name:'Save annotations' })).toBeEnabled();
-  await student.getByRole('button', { name:'Label', exact:true }).click();
+  await student.getByRole('button', { name:/^label$/i }).click();
   await student.getByLabel('Label text').fill('Study area');
   await student.getByLabel('Diagram annotation surface').click({ position:{x:30,y:30} });
   await student.getByRole('button', { name:'Save annotations' }).click();
