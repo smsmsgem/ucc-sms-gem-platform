@@ -17,7 +17,7 @@ export default async function Roster() {
      WHERE (a.cohort_id = $1 OR $2::boolean) AND a.role = 'student'
      ORDER BY (a.approval_status = 'pending') DESC, a.index_number`, [admin.cohort_id, superAdmin]
   );
-  return <Shell admin>
+  return <Shell role={admin.role} consolePage>
     <header><p className="eyebrow">{superAdmin ? 'Platform administration' : `${admin.cohort_name} administration`}</p><h1>Student roster</h1></header>
     <div className={superAdmin ? 'mt-6' : 'workspace-grid'}>
       <section className="panel" aria-labelledby="roster">

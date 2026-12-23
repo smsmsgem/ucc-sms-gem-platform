@@ -6,7 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { query } from '../lib/db';
-import { digest, endSession, requireRole, startSession, throttle, type Role } from '../lib/session';
+import { digest, endSession, requireApprovedAccount, requireRole, startSession, throttle, type Role } from '../lib/session';
 import { autoApproveIndex, enrollmentOptions, normalizeIndex, registrationOpen } from '../lib/enrollment';
 
 const password = z.string().min(12).max(128);
@@ -60,21 +60,21 @@ export async function logout() {
 }
 
 export async function addTask(_: FormState, data: FormData): Promise<FormState> {
-  const student = await requireRole('student');
+  const account = await requireApprovedAccount();
   const title = z.string().trim().min(1).max(160).safeParse(data.get('title'));
   if (!title.success) return { error: 'Enter a task between 1 and 160 characters.' };
-  await query('INSERT INTO tasks (owner_id, title) VALUES ($1, $2)', [student.id, title.data]);
+  await query('INSERT INTO tasks (owner_id, title) VALUES ($1, $2)', [account.id, title.data]);
   revalidatePath('/dashboard');
   return {};
 }
 
 export async function updateTask(data: FormData) {
-  const student = await requireRole('student');
+  const account = await requireApprovedAccount();
   const id = z.uuid().safeParse(data.get('id'));
   const completed = z.enum(['true', 'false']).safeParse(data.get('completed'));
   if (!id.success || !completed.success) return;
   await query('UPDATE tasks SET completed = $1 WHERE id = $2 AND owner_id = $3',
-    [completed.data === 'true', id.data, student.id]);
+    [completed.data === 'true', id.data, account.id]);
   revalidatePath('/dashboard');
 }
 

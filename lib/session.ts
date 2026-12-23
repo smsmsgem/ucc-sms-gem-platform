@@ -18,8 +18,11 @@ const cookieName = 'gem_session';
 const ttl = 8 * 60 * 60;
 export const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 
-export function accountHome(account: Pick<Account, 'role' | 'approval_status'>) {
-  if (account.role !== 'student') return '/admin/roster';
+export function canAccessAdmin(role: Role) {
+  return role === 'admin' || role === 'super_admin';
+}
+
+export function accountHome(account: Pick<Account, 'approval_status'>) {
   return account.approval_status === 'pending' ? '/pending' : '/dashboard';
 }
 
@@ -35,11 +38,16 @@ export async function currentAccount() {
   return account;
 }
 
-export async function requireRole(role: 'student' | 'admin') {
+export async function requireApprovedAccount() {
   const account = await currentAccount();
   if (!account) redirect('/login');
-  if (account.approval_status !== 'approved' ||
-      (account.role !== role && !(role === 'admin' && account.role === 'super_admin'))) {
+  if (account.approval_status !== 'approved') redirect(accountHome(account));
+  return account;
+}
+
+export async function requireRole(role: 'student' | 'admin') {
+  const account = await requireApprovedAccount();
+  if (role === 'admin' ? !canAccessAdmin(account.role) : account.role !== 'student') {
     redirect(accountHome(account));
   }
   return account;
