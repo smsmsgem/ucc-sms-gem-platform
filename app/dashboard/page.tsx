@@ -10,7 +10,7 @@ import { Shell } from '../shell';
 
 const shortcuts = [
   { name: 'Schedule', icon: CalendarDays, description: 'Classes and deadlines', href: '/schedule' },
-  { name: 'PBL', icon: ClipboardList, description: 'Cases and meetings', href: '/workspace#pbl' },
+  { name: 'PBL', icon: ClipboardList, description: 'Cases and meetings', href: '/pbl' },
   { name: 'Learning', icon: BookOpen, description: 'Notes and revision', href: '/workspace#learning' },
   { name: 'Progress', icon: ChartNoAxesCombined, description: 'Goals and academic logs', href: '/workspace#progress' },
 ];

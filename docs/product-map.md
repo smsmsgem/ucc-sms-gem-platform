@@ -32,3 +32,9 @@ These are individual planner records. Group publication, recurring-event automat
 Admins publish cohort announcements, lectures, tutorials, practicals, assignments, and exams from Admin Console → Class publishing. The signed-in Home shows the current week's shared and private schedule plus class announcements. Schedule supports week navigation, private events, and weekly class recurrence, all in Ghana time. Dated items in the original personal planner remain accessible through Workspace. Today and Tomorrow labels are in-app reminders.
 
 The deployment uses additive migration `004_class_schedule.sql`. Apply it before releasing the new pages and ensure the runtime role can read, insert, and update the table. Rolling back the web deployment retains publication and private event records.
+
+## Saint Alice collaborative PBL
+
+Cohort admins create groups and assign active students by index. Members open cases, work through opening, research, review and closure, and capture objectives, research tasks, and secretary minutes. The group calendar holds meetings, study sessions, and dated chair and secretary rotations. A group-only text export includes meeting minutes. The original personal PBL planner and field guide remain available under Workspace. Plain-text case and minute inputs are intended for fictional or de-identified academic cases.
+
+Apply additive migration `005_pbl_groups.sql` before deploying the group workspace. A web rollback retains group membership and case records.
