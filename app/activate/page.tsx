@@ -5,7 +5,7 @@ import { AccessShell } from '../shell';
 export default function Activate() {
   return <AccessShell>
     <h1>Activate your account</h1>
-    <p className="muted">Enter the activation code provided by your cohort administrator.</p>
+    <p className="muted">Enter the activation code provided by your administrator.</p>
     <AccessForm activation />
     <Link href="/login">Back to sign in</Link>
   </AccessShell>;

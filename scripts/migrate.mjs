@@ -3,11 +3,11 @@ import { PGlite } from '@electric-sql/pglite';
 import pg from 'pg';
 
 const url = process.env.MIGRATION_DATABASE_URL;
-if (url && process.env.MIGRATION_TARGET !== 'development') {
-  throw new Error('Remote migrations require MIGRATION_TARGET=development.');
+if (url && !['development', 'production'].includes(process.env.MIGRATION_TARGET)) {
+  throw new Error('Remote migrations require MIGRATION_TARGET=development or production.');
 }
 if (!url && (!process.env.LOCAL_DB_PATH || process.env.DATABASE_URL)) {
-  throw new Error('Configure an isolated local or migration-only development connection.');
+  throw new Error('Configure an isolated local or migration-only connection.');
 }
 const db = url ? new pg.Client({ connectionString: url }) : new PGlite(process.env.LOCAL_DB_PATH);
 if (url) await db.connect();
