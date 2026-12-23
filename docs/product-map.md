@@ -46,3 +46,15 @@ Cohort admins create public-to-cohort courses under modules and can publish auth
 Apply additive migration `006_course_library.sql` before release. Web deployment rollback preserves course and attachment records.
 
 Image diagrams support private pen, highlight, and label marks that can be saved and exported as PNG. Shared diagrams retain separate annotations per student. Deploy this with additive migration `007_diagram_annotations.sql`.
+
+## Saint Alice academic progress
+
+Students track completion of published cohort assignments privately. Exam results and resit outcomes feed a weighted score based on the latest recorded attempt per assessment. Attendance records use explicit statuses and exclude excused sessions from the attendance denominator. The finance view shows private one-off and monthly GHS expenses. Recording a recurring payment advances one scheduled month and flags overdue items in the app. Practical logs, goals and weak topics stay available from Progress.
+
+Deploy additive migration `008_academic_progress.sql` before this release.
+
+## Legacy migration and installation
+
+Backup and restore recognizes the original planner’s `ucc-sms-backup` version 2 envelope. A local preview lists supported personal records and skipped content before any write. The user confirms ownership, and imported text or links go to the current account’s personal planner. Profile details, settings, and embedded files are excluded. Re-upload needed files into a course library where appropriate.
+
+The installable Saint Alice shell caches only its offline help page, icons, and versioned scripts, styles, and fonts. Authenticated pages, uploads, file downloads, and private data require a live connection.

@@ -5,10 +5,11 @@ import { displayIndex } from '../../../lib/enrollment';
 import { requireApprovedAccount } from '../../../lib/session';
 import { tools, workspaceGroups } from '../../../lib/workspace';
 import { Shell } from '../../shell';
-import { toggleEntry } from '../actions';
+import { rescheduleReview, toggleEntry } from '../actions';
 import EntryForm from '../entry-form';
 import StudyTimer from '../timer';
 import BackupForm from '../backup-form';
+import ProfileForm from '../profile-form';
 
 type Entry = {
   id: string;
@@ -41,17 +42,16 @@ export default async function WorkspaceTool({ params }: { params: Promise<{ tool
         <section className="panel">
           <h2>Your profile</h2>
           <dl className="profile-list">
-            <div><dt>Full name</dt><dd>{account.display_name}</dd></div>
             <div><dt>Index number</dt><dd>{displayIndex(profile.index_number)}</dd></div>
             <div><dt>Level or cohort</dt><dd>{account.cohort_name}</dd></div>
-            <div><dt>Phone number</dt><dd>{profile.phone_number || 'None provided'}</dd></div>
           </dl>
+          <ProfileForm name={account.display_name} phone={profile.phone_number} />
           <Link className="workspace-inline-link" href="/workspace/backup">Open backup and restore</Link>
         </section>
       </Shell>;
     }
     if (slug === 'backup') return <Shell role={account.role} workspacePage>
-      <PageHeader title="Backup and restore" caption="Export your personal records or restore a backup made by this version of the planner." />
+      <PageHeader title="Backup and restore" caption="Export your personal records or restore a supported backup from Saint Alice or the original planner." />
       <div className="workspace-grid">
         <section className="panel"><h2>Export backup</h2><p className="muted">Download your planner entries and personal tasks as JSON.</p>
           <Link prefetch={false} download className="workspace-inline-link" href="/workspace/export">Download my backup</Link>
@@ -112,6 +112,13 @@ export default async function WorkspaceTool({ params }: { params: Promise<{ tool
               <input type="hidden" name="tool" value={slug} />
               <button className="secondary">{entry.completed ? 'Reopen entry' : 'Mark complete'}</button>
             </form>
+            {slug === 'revision' && <form className="fields" action={rescheduleReview}>
+              <input type="hidden" name="id" value={entry.id} />
+              <label>Next review<select name="interval" defaultValue="3">
+                <option value="1">Tomorrow</option><option value="3">In 3 days</option><option value="7">In 7 days</option>
+              </select></label>
+              <button className="secondary">Schedule next review</button>
+            </form>}
             <details className="entry-edit"><summary>Edit entry</summary><EntryForm slug={slug} entry={entry} /></details>
           </details>
         </li>)}</ul>

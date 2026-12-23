@@ -12,7 +12,7 @@ const shortcuts = [
   { name: 'Schedule', icon: CalendarDays, description: 'Classes and deadlines', href: '/schedule' },
   { name: 'PBL', icon: ClipboardList, description: 'Cases and meetings', href: '/pbl' },
   { name: 'Learning', icon: BookOpen, description: 'Notes and revision', href: '/courses' },
-  { name: 'Progress', icon: ChartNoAxesCombined, description: 'Goals and academic logs', href: '/workspace#progress' },
+  { name: 'Progress', icon: ChartNoAxesCombined, description: 'Goals and academic logs', href: '/progress' },
 ];
 
 export default async function Dashboard() {

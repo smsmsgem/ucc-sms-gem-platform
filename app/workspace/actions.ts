@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { query } from '../../lib/db';
 import { requireApprovedAccount } from '../../lib/session';
+import { scheduleDate } from '../../lib/schedule';
 import { tools, toolUrl } from '../../lib/workspace';
 
 const formSchema = z.object({
@@ -77,12 +78,12 @@ const backupSchema = z.object({
 
 export async function restoreBackup(_: BackupState, form: FormData): Promise<BackupState> {
   const account = await requireApprovedAccount();
-  const file = form.get('backup');
-  if (!(file instanceof File) || !file.size || file.size > 750_000 || form.get('confirm') !== 'on') {
+  const payload = form.get('convertedBackup');
+  if (typeof payload !== 'string' || !payload || Buffer.byteLength(payload) > 750_000 || form.get('confirm') !== 'on') {
     return { error: 'Choose a confirmed backup under 750 KB.' };
   }
   let input: unknown;
-  try { input = JSON.parse(await file.text()); } catch { return { error: 'This file is not readable JSON.' }; }
+  try { input = JSON.parse(payload); } catch { return { error: 'This file is not readable JSON.' }; }
   const result = backupSchema.safeParse(input);
   if (!result.success) return { error: 'This file is not a supported workspace backup.' };
   const [count] = await query<{ added: number }>(
@@ -107,4 +108,32 @@ export async function restoreBackup(_: BackupState, form: FormData): Promise<Bac
   revalidatePath('/workspace', 'layout');
   revalidatePath('/dashboard');
   return { added: count.added };
+}
+
+export async function rescheduleReview(form: FormData) {
+  const account = await requireApprovedAccount();
+  const id = z.uuid().safeParse(form.get('id'));
+  const interval = z.enum(['1','3','7']).safeParse(form.get('interval'));
+  if (!id.success || !interval.success) return;
+  await query(
+    "UPDATE workspace_entries SET event_date=$3,completed=false WHERE id=$1 AND owner_id=$2 AND tool='revision'",
+    [id.data,account.id,scheduleDate(Number(interval.data))]
+  );
+  revalidatePath('/workspace/revision');
+}
+
+export async function updateProfile(_: EntryState, form: FormData): Promise<EntryState> {
+  const account = await requireApprovedAccount();
+  const profile = z.object({
+    name: z.string().trim().min(2).max(100),
+    phone: z.string().trim().max(24).regex(/^(?:\+?[\d ()-]+)?$/),
+  }).safeParse({ name:form.get('name'),phone:form.get('phone') });
+  if (!profile.success) return { error:'Enter a valid name and optional phone number.' };
+  const { name,phone } = profile.data;
+  const length = phone.replace(/\D/g,'').length;
+  if (phone && (length<7 || length>15)) return { error:'Enter a phone number with 7 to 15 digits.' };
+  await query('UPDATE accounts SET display_name=$2,phone_number=$3 WHERE id=$1',[account.id,name,phone || null]);
+  revalidatePath('/dashboard');
+  revalidatePath('/workspace/settings');
+  return { saved:true };
 }
