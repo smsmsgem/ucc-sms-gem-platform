@@ -1,13 +1,15 @@
 import { ArrowUpRight, BookOpen, CalendarDays, ChartNoAxesCombined, ClipboardList } from 'lucide-react';
 import Link from 'next/link';
 import { query } from '../../lib/db';
+import { noticesFor, scheduleDate, scheduleFor } from '../../lib/schedule';
+import { CalendarList } from '../schedule/calendar';
 import { requireApprovedAccount } from '../../lib/session';
 import { updateTask } from '../actions';
 import { TaskForm } from '../forms';
 import { Shell } from '../shell';
 
 const shortcuts = [
-  { name: 'Schedule', icon: CalendarDays, description: 'Classes and deadlines', href: '/workspace#schedule' },
+  { name: 'Schedule', icon: CalendarDays, description: 'Classes and deadlines', href: '/schedule' },
   { name: 'PBL', icon: ClipboardList, description: 'Cases and meetings', href: '/workspace#pbl' },
   { name: 'Learning', icon: BookOpen, description: 'Notes and revision', href: '/workspace#learning' },
   { name: 'Progress', icon: ChartNoAxesCombined, description: 'Goals and academic logs', href: '/workspace#progress' },
@@ -15,10 +17,11 @@ const shortcuts = [
 
 export default async function Dashboard() {
   const account = await requireApprovedAccount();
-  const tasks = await query<{ id: string; title: string; completed: boolean }>(
+  const today = scheduleDate();
+  const [notices, upcoming, tasks] = await Promise.all([noticesFor(account.cohort_id), scheduleFor(account, today, scheduleDate(6)), query<{ id: string; title: string; completed: boolean }>(
     'SELECT id, title, completed FROM tasks WHERE owner_id = $1 ORDER BY completed, created_at DESC, id',
     [account.id]
-  );
+  )]);
   return <Shell role={account.role}>
     <header className="workspace-banner">
       <p className="eyebrow">{account.cohort_name}</p><h1>Welcome, {account.display_name}</h1>
@@ -31,6 +34,20 @@ export default async function Dashboard() {
         <ArrowUpRight className="shortcut-arrow" aria-hidden size={17} />
       </Link>)}
     </section>
+    <div className="workspace-grid">
+      <section className="panel">
+        <h2>Upcoming this week</h2>
+        <CalendarList items={upcoming.slice(0, 8)} />
+        <Link className="workspace-inline-link" href="/schedule">Open full schedule</Link>
+      </section>
+      <section className="panel">
+        <h2>Class announcements</h2>
+        {!notices.length && <p className="muted">No announcements for your cohort yet.</p>}
+        <ul className="schedule-list">{notices.map(notice => <li key={notice.id}>
+          <strong>{notice.title}</strong>{notice.details && <p className="entry-note">{notice.details}</p>}
+        </li>)}</ul>
+      </section>
+    </div>
     <div className="workspace-grid">
       <section className="panel" aria-labelledby="tasks">
         <h2 id="tasks">Personal tasks</h2>
