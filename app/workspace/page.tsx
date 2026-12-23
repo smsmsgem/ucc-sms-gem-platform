@@ -17,15 +17,16 @@ export default async function WorkspaceDirectory() {
     <div className="workspace-catalog">
       {workspaceGroups.map((group, index) => {
         const Icon = icons[index];
-        const extras = group.id === 'pbl' ? [{ title: 'PBL field guide', slug: 'field-guide' }]
+        const extras = group.id === 'schedule' ? [{ title: 'Class schedule', slug: '', href: '/schedule' }]
+          : group.id === 'pbl' ? [{ title: 'PBL field guide', slug: 'field-guide' }]
           : group.id === 'progress' ? [{ title: 'Progress overview', slug: 'progress' }] : [];
         return <section key={group.id} id={group.id} className="panel catalog-section">
           <div className="catalog-heading"><span className="catalog-icon"><Icon aria-hidden size={22} /></span><div>
             <h2>{group.name}</h2><p className="muted">{group.description}</p>
           </div></div>
           <ul aria-label={group.name}>
-            {[...Object.entries(group.tools).map(([slug, tool]) => ({ slug, title: tool.title })), ...extras].map(({ slug, title }) => (
-              <li key={slug}><Link href={toolUrl(slug)}>{title}<ChevronRight aria-hidden size={17} /></Link></li>
+            {[...Object.entries(group.tools).map(([slug, tool]) => ({ slug, title: tool.title })), ...extras].map(item => (
+              <li key={item.title}><Link href={'href' in item ? String(item.href) : toolUrl(item.slug)}>{item.title}<ChevronRight aria-hidden size={17} /></Link></li>
             ))}
           </ul>
         </section>;

@@ -26,3 +26,9 @@ The legacy service worker caches navigations and same-origin resources. Keep it 
 The authenticated workspace provides a directory of the redesigned original planner pages. Home covers dashboard, daily briefing, and personal day to-dos. Schedule includes timetable, classes, assignments, exams, and countdowns. PBL includes the case journal, case workspace, calendar, both role tools, secretary minutes, research tasks, and the field guide. Learning includes modules, subjects, notes, library, resources, study guides, visual board, study plans and timer, study together, revision, past questions, exam preparation, video learning, and weekend review. Progress includes goals, weak topics, attendance, practicals, performance, and academic finance. Settings and backup have dedicated pages.
 
 These are individual planner records. Group publication, recurring-event automation, native PDFs, the legacy backup format, and offline synchronization require separate workflows. The new backup exports and restores personal planner entries and personal tasks.
+
+## Saint Alice class schedule
+
+Admins publish cohort announcements, lectures, tutorials, practicals, assignments, and exams from Admin Console → Class publishing. The signed-in Home shows the current week's shared and private schedule plus class announcements. Schedule supports week navigation, private events, and weekly class recurrence, all in Ghana time. Dated items in the original personal planner remain accessible through Workspace. Today and Tomorrow labels are in-app reminders.
+
+The deployment uses additive migration `004_class_schedule.sql`. Apply it before releasing the new pages and ensure the runtime role can read, insert, and update the table. Rolling back the web deployment retains publication and private event records.

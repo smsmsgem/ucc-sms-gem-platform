@@ -4,7 +4,7 @@ import { canAccessAdmin, type Role } from '../lib/session';
 import { logout } from './actions';
 
 function Brand() {
-  return <div className="brand"><span className="mark"><BookOpen aria-hidden size={21} /></span>{process.env.APP_NAME ?? 'UCC SMS GEM'}</div>;
+  return <div className="brand"><span className="mark"><BookOpen aria-hidden size={21} /></span>{process.env.APP_NAME ?? 'Saint Alice'}</div>;
 }
 
 export function AccessShell({ children }: { children: React.ReactNode }) {

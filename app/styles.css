@@ -98,3 +98,9 @@ textarea { resize: vertical; }
 @media (min-width: 1050px) {
   .home-shortcuts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+.schedule-list > li { display: grid; justify-items: start; gap: .25rem; border-top: 1px solid var(--line); padding: .75rem 0; overflow-wrap: anywhere; }
+.schedule-list time { font-size: .85rem; font-weight: 650; color: var(--accent); }
+.schedule-weeks { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
+.schedule-weeks a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 .55rem; color: var(--accent); text-decoration: underline; }
+.schedule-fields { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
