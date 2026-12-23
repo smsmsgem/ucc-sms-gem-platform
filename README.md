@@ -20,3 +20,7 @@ Open Codex Cloud, select this repository (`smsmsgem/ucc-sms-gem-platform`), and 
 The project uses Vercel, GitHub and the designated Neon MedSchool project. Do not use the MedNexus repo, credentials, user records, or branding. Do not commit credentials, patient information, student personal data, or backups. Use fictional test data and protected environment variables. Public source code does not grant access to private application data or administrative capabilities.
 
 Read AGENTS.md for detailed requirements before implementation.
+
+## Phase 0 and Phase 1 development
+
+See [product map](docs/product-map.md), [architecture](docs/architecture.md), [backlog](docs/backlog.md) and [local development](docs/development.md).
