@@ -36,7 +36,7 @@ test('planner directory, private entries, editing and backup', async ({ page, br
   await page.getByLabel('Choose backup file').setInputFiles({
     name: 'workspace.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)),
   });
-  await page.getByLabel('Add these records to my account').check();
+  await page.getByLabel('These records belong to me. Add them to my account.').check();
   await page.getByRole('button', { name: 'Restore backup' }).click();
   await expect(page.getByText('Added 1 record.')).toBeVisible();
 
