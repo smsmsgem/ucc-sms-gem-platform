@@ -24,6 +24,7 @@ test('assigned PBL members advance cases and export minutes', async ({ page, bro
   await signIn(student, 'DEMO-PBL');
   await student.goto('/pbl');
   await student.getByRole('link', { name:'Fictional Group One' }).click();
+  await expect(student.getByRole('heading', { name:'Fictional Group One' })).toBeVisible();
   const groupUrl = student.url();
   await student.getByLabel('Case title').fill('Fictional class case');
   await student.getByLabel('Opening summary').fill('Identify what the group needs to investigate.');
