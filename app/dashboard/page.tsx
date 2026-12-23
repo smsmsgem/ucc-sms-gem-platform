@@ -1,8 +1,17 @@
+import { ArrowUpRight, BookOpen, CalendarDays, ChartNoAxesCombined, ClipboardList } from 'lucide-react';
+import Link from 'next/link';
 import { query } from '../../lib/db';
 import { requireApprovedAccount } from '../../lib/session';
 import { updateTask } from '../actions';
 import { TaskForm } from '../forms';
 import { Shell } from '../shell';
+
+const shortcuts = [
+  { name: 'Schedule', icon: CalendarDays, description: 'Classes and deadlines', href: '/workspace#schedule' },
+  { name: 'PBL', icon: ClipboardList, description: 'Cases and meetings', href: '/workspace#pbl' },
+  { name: 'Learning', icon: BookOpen, description: 'Notes and revision', href: '/workspace#learning' },
+  { name: 'Progress', icon: ChartNoAxesCombined, description: 'Goals and academic logs', href: '/workspace#progress' },
+];
 
 export default async function Dashboard() {
   const account = await requireApprovedAccount();
@@ -11,7 +20,17 @@ export default async function Dashboard() {
     [account.id]
   );
   return <Shell role={account.role}>
-    <header><p className="eyebrow">{account.cohort_name}</p><h1>Welcome, {account.display_name}</h1></header>
+    <header className="workspace-banner">
+      <p className="eyebrow">{account.cohort_name}</p><h1>Welcome, {account.display_name}</h1>
+      <p>Organize your academic week and pick up where you left off.</p>
+    </header>
+    <section className="home-shortcuts" aria-label="Planner sections">
+      {shortcuts.map(({ name, icon: Icon, description, href }) => <Link href={href} key={name} className="panel shortcut-card">
+        <span className="catalog-icon"><Icon aria-hidden size={21} /></span>
+        <strong>{name}</strong><span className="muted">{description}</span>
+        <ArrowUpRight className="shortcut-arrow" aria-hidden size={17} />
+      </Link>)}
+    </section>
     <div className="workspace-grid">
       <section className="panel" aria-labelledby="tasks">
         <h2 id="tasks">Personal tasks</h2>
