@@ -25,6 +25,6 @@ export default function BackupForm() {
     <label className="backup-confirm"><input name="confirm" type="checkbox" required />Add these records to my account</label>
     <button disabled={pending || !preview}>{pending ? 'Restoring…' : 'Restore backup'}</button>
     {state.error && <p role="alert">{state.error}</p>}
-    {typeof state.added === 'number' && <p role="status">Added {state.added} records.</p>}
+    {typeof state.added === 'number' && <p role="status">Added {state.added} {state.added === 1 ? 'record' : 'records'}.</p>}
   </form>;
 }

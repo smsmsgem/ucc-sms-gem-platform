@@ -31,13 +31,17 @@ test('planner directory, private entries, editing and backup', async ({ page, br
   expect(response.ok()).toBeTruthy();
   const backup = await response.json();
   expect(backup.entries[0]).toMatchObject({ tool: 'notes', title: 'Fictional revised note' });
+  backup.tasks.push({ title: 'Fictional restored task', completed: false });
   await page.goto('/workspace/backup');
   await page.getByLabel('Choose backup file').setInputFiles({
     name: 'workspace.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)),
   });
   await page.getByLabel('Add these records to my account').check();
   await page.getByRole('button', { name: 'Restore backup' }).click();
-  await expect(page.getByText('Added 0 records.')).toBeVisible();
+  await expect(page.getByText('Added 1 record.')).toBeVisible();
+
+  await page.goto('/dashboard');
+  await expect(page.getByText('Fictional restored task')).toBeVisible();
 
   const isolated = await browser.newPage();
   await signIn(isolated, 'DEMO-ADMIN');

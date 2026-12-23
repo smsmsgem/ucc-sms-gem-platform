@@ -88,7 +88,7 @@ export async function restoreBackup(_: BackupState, form: FormData): Promise<Bac
   const [count] = await query<{ added: number }>(
     `WITH e AS (
        INSERT INTO workspace_entries (owner_id,tool,title,event_date,details,entry_value,url,completed)
-       SELECT DISTINCT $1, x.tool,x.title,x.event_date,x.details,x.entry_value,x.url,x.completed
+       SELECT DISTINCT $1::uuid, x.tool,x.title,x.event_date,x.details,x.entry_value,x.url,x.completed
        FROM jsonb_to_recordset($2::jsonb) AS x(tool text,title text,event_date date,details text,entry_value text,url text,completed boolean)
        WHERE NOT EXISTS (SELECT 1 FROM workspace_entries y WHERE y.owner_id=$1
           AND (y.tool,y.title,y.event_date,y.details,y.entry_value,y.url,y.completed)
@@ -96,7 +96,7 @@ export async function restoreBackup(_: BackupState, form: FormData): Promise<Bac
        RETURNING 1
      ), t AS (
        INSERT INTO tasks (owner_id,title,completed)
-       SELECT DISTINCT $1,x.title,x.completed
+       SELECT DISTINCT $1::uuid,x.title,x.completed
        FROM jsonb_to_recordset($3::jsonb) AS x(title text,completed boolean)
        WHERE NOT EXISTS (SELECT 1 FROM tasks y WHERE y.owner_id=$1 AND y.title=x.title AND y.completed=x.completed)
        RETURNING 1
