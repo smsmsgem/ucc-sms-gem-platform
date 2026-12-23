@@ -21,7 +21,7 @@ test('planner directory, private entries, editing and backup', async ({ page, br
   await page.getByRole('button', { name: 'Add note' }).click();
   await expect(page.getByText('Fictional physiology note')).toBeVisible();
   await page.getByText('Fictional physiology note').click();
-  await expect(page.getByText('Review the cell physiology lecture.')).toBeVisible();
+  await expect(page.getByRole('paragraph').filter({ hasText: 'Review the cell physiology lecture.' })).toBeVisible();
   await page.getByText('Edit entry').click();
   await page.getByRole('listitem').getByLabel('Note title').fill('Fictional revised note');
   await page.getByRole('button', { name: 'Save changes' }).click();
