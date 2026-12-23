@@ -11,3 +11,7 @@ playwright-report/
 test-results/
 *.log
 .DS_Store
+
+.local-db*/
+*.tsbuildinfo
+next-env.d.ts
