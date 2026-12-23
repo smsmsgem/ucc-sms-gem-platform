@@ -1,17 +1,17 @@
 import { query } from '../../lib/db';
-import { requireRole } from '../../lib/session';
+import { requireApprovedAccount } from '../../lib/session';
 import { updateTask } from '../actions';
 import { TaskForm } from '../forms';
 import { Shell } from '../shell';
 
 export default async function Dashboard() {
-  const student = await requireRole('student');
+  const account = await requireApprovedAccount();
   const tasks = await query<{ id: string; title: string; completed: boolean }>(
     'SELECT id, title, completed FROM tasks WHERE owner_id = $1 ORDER BY completed, created_at DESC, id',
-    [student.id]
+    [account.id]
   );
-  return <Shell>
-    <header><p className="eyebrow">{student.cohort_name}</p><h1>Welcome, {student.display_name}</h1></header>
+  return <Shell role={account.role}>
+    <header><p className="eyebrow">{account.cohort_name}</p><h1>Welcome, {account.display_name}</h1></header>
     <div className="workspace-grid">
       <section className="panel" aria-labelledby="tasks">
         <h2 id="tasks">Personal tasks</h2>

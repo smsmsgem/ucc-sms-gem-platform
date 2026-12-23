@@ -13,6 +13,12 @@ test('cohort approval, one-time activation, persistent tasks, and isolation', as
   await page.goto('/admin/roster');
   await expect(page).toHaveURL(/\/login$/);
   await signIn(page, 'DEMO-ADMIN');
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole('heading', { name: 'Welcome, Demo Administrator' })).toBeVisible();
+  await page.getByLabel('New task').fill('Review the roster');
+  await page.getByRole('button', { name: 'Add task' }).click();
+  await expect(page.getByText('Review the roster')).toBeVisible();
+  await page.getByRole('link', { name: 'Admin Console' }).click();
   await expect(page.getByRole('heading', { name: 'Student roster' })).toBeVisible();
   await expect(page.getByText('DEMO-OTHER')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
@@ -31,7 +37,12 @@ test('cohort approval, one-time activation, persistent tasks, and isolation', as
   await student.getByLabel('Password').fill(password);
   await student.getByRole('button', { name: 'Activate account' }).click();
   await expect(student.getByRole('heading', { name: 'Welcome, Fictional Test Student' })).toBeVisible();
+  await expect(student.getByText('Review the roster')).toHaveCount(0);
   expect(await student.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await student.locator('summary').filter({ hasText: 'Menu' }).click();
+  await expect(student.getByRole('link', { name: 'Home' })).toBeVisible();
+  await expect(student.getByRole('link', { name: 'Admin Console' })).toHaveCount(0);
+  await student.locator('summary').filter({ hasText: 'Menu' }).click();
   await student.getByLabel('New task').fill('Review fictional case notes');
   await student.getByRole('button', { name: 'Add task' }).click();
   await student.getByRole('button', { name: 'Complete Review fictional case notes' }).click();
