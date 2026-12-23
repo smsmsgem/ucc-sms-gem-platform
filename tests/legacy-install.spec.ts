@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('legacy backup previews private records and the install shell keeps private pages out of cache', async ({ page,context }) => {
   test.setTimeout(45_000);
   await page.goto('/login');
-  await page.getByLabel('Index number').fill('DEMO-OTHER');
+  await page.getByLabel('Index number').fill('DEMO-PEER');
   await page.getByLabel('Password').fill('Fictional classroom only!');
   await page.getByRole('button',{name:'Sign in'}).click();
   await expect(page).toHaveURL(/\/dashboard$/);
