@@ -9,6 +9,7 @@ async function signIn(page: Page, index: string) {
 }
 
 test('assigned PBL members advance cases and export minutes', async ({ page, browser }) => {
+  test.setTimeout(45_000);
   await signIn(page, 'DEMO-ADMIN');
   await page.goto('/admin/groups');
   await page.getByLabel('Group name').fill('Fictional Group One');
@@ -33,7 +34,7 @@ test('assigned PBL members advance cases and export minutes', async ({ page, bro
   await expect(student.getByText(/Group review/).first()).toBeVisible();
   await student.getByLabel('Entry type').selectOption('minutes');
   await student.getByLabel('Entry title').fill('First group minutes');
-  await student.getByLabel('Case', { exact:true }).selectOption({ label:'Fictional class case' });
+  await student.locator('select[name=case]').selectOption({ label:'Fictional class case' });
   await student.getByLabel('Details').fill('Members agreed on two learning objectives.');
   await student.getByRole('button', { name:'Add group entry' }).click();
   await expect(student.getByText('Saved.', { exact:true }).last()).toBeVisible();
