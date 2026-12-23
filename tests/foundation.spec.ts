@@ -13,7 +13,8 @@ test('cohort approval, one-time activation, persistent tasks, and isolation', as
   await page.goto('/admin/roster');
   await expect(page).toHaveURL(/\/login$/);
   await signIn(page, 'DEMO-ADMIN');
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/planner$/);
+  await page.goto('/previous-dashboard');
   await expect(page.getByRole('heading', { name: 'Welcome, Demo Administrator' })).toBeVisible();
   await page.getByLabel('New task').fill('Review the roster');
   await page.getByRole('button', { name: 'Add task' }).click();
@@ -36,6 +37,8 @@ test('cohort approval, one-time activation, persistent tasks, and isolation', as
   await student.getByLabel('Activation code').fill(code!);
   await student.getByLabel('Password').fill(password);
   await student.getByRole('button', { name: 'Activate account' }).click();
+  await expect(student).toHaveURL(/\/planner$/);
+  await student.goto('/previous-dashboard');
   await expect(student.getByRole('heading', { name: 'Welcome, Fictional Test Student' })).toBeVisible();
   await expect(student.getByText('Review the roster')).toHaveCount(0);
   expect(await student.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
@@ -52,12 +55,15 @@ test('cohort approval, one-time activation, persistent tasks, and isolation', as
   await student.getByRole('button', { name: 'Sign out' }).click();
   await expect(student).toHaveURL(/\/login$/);
   await mobile.addCookies([session!]);
-  await student.goto('/dashboard');
+  await student.goto('/previous-dashboard');
   await expect(student).toHaveURL(/\/login$/);
   await signIn(student, 'TEST-APPROVED');
+  await expect(student).toHaveURL(/\/planner$/);
+  await student.goto('/previous-dashboard');
   await expect(student.getByRole('button', { name: 'Reopen Review fictional case notes' })).toBeVisible();
   await student.goto('/admin/roster');
-  await expect(student).toHaveURL(/\/dashboard$/);
+  await expect(student).toHaveURL(/\/planner$/);
+  await student.goto('/previous-dashboard');
 
   await student.getByRole('button', { name: 'Sign out' }).click();
   await student.goto('/activate');
@@ -67,6 +73,8 @@ test('cohort approval, one-time activation, persistent tasks, and isolation', as
   await student.getByRole('button', { name: 'Activate account' }).click();
   await expect(student.getByRole('alert').filter({ hasText: 'Check your details and try again later.' })).toBeVisible();
   await signIn(student, 'DEMO-OTHER');
+  await expect(student).toHaveURL(/\/planner$/);
+  await student.goto('/previous-dashboard');
   await expect(student.getByRole('heading', { name: 'Welcome, Demo Student B' })).toBeVisible();
   await expect(student.getByText('Review fictional case notes')).toHaveCount(0);
   await mobile.close();

@@ -24,3 +24,9 @@ Read AGENTS.md for detailed requirements before implementation.
 ## Phase 0 and Phase 1 development
 
 See [product map](docs/product-map.md), [architecture](docs/architecture.md), [backlog](docs/backlog.md) and [local development](docs/development.md).
+
+## Original planner after sign-in
+
+Approved accounts now open the archived ZIP planner at `/planner`. Its HTML, UI, and feature code come from `reference/original/index.html`. The server adapter adds session protection, original asset URLs, and account controls. Student planner data stays in the browser in per-account localStorage and IndexedDB namespaces. Use the original planner's Backup & Restore to move it to another device. Existing server-side records from earlier releases remain available through the previous workspace routes. The previous dashboard is at `/previous-dashboard`; old `/dashboard` bookmarks open the original planner.
+
+The original archive remains credited to Josephine Jessica Ackah. The old service worker is excluded from the signed-in response so it cannot cache protected content.

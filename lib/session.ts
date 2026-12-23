@@ -23,7 +23,7 @@ export function canAccessAdmin(role: Role) {
 }
 
 export function accountHome(account: Pick<Account, 'approval_status'>) {
-  return account.approval_status === 'pending' ? '/pending' : '/dashboard';
+  return account.approval_status === 'pending' ? '/pending' : '/planner';
 }
 
 export async function currentAccount() {
