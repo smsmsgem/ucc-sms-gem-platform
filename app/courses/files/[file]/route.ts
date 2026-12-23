@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { query } from '../../../../lib/db';
 import { requireApprovedAccount } from '../../../../lib/session';
 
-export async function GET(_: Request, { params }: { params: Promise<{ file:string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ file:string }> }) {
   const account = await requireApprovedAccount();
   const id = z.uuid().safeParse((await params).file);
   if (!id.success) return new Response(null,{status:404});
@@ -14,8 +14,9 @@ export async function GET(_: Request, { params }: { params: Promise<{ file:strin
   );
   if (!file) return new Response(null,{status:404});
   const filename = encodeURIComponent(file.file_name).replace(/['()]/g, char => '%' + char.charCodeAt(0).toString(16));
+  const inline = new URL(request.url).searchParams.get('view') === 'image' && file.mime.startsWith('image/');
   return new Response(Uint8Array.from(file.bytes),{headers:{
-    'Content-Type':file.mime,'Content-Disposition':`attachment; filename*=UTF-8''${filename}`,
+    'Content-Type':file.mime,'Content-Disposition':inline ? 'inline' : `attachment; filename*=UTF-8''${filename}`,
     'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff',
   }});
 }

@@ -45,6 +45,36 @@ test('class materials and private file access stay scoped', async ({ page, brows
   await expect(student.getByLabel('Reading progress (%)')).toHaveValue('60');
   const privateFile = await student.getByRole('link', { name:'Download private.pdf' }).getAttribute('href');
 
+  const png = await student.evaluate(() => {
+    const image = document.createElement('canvas');
+    image.width = 160;
+    image.height = 120;
+    const drawing = image.getContext('2d')!;
+    drawing.fillStyle = 'white';
+    drawing.fillRect(0,0,160,120);
+    return image.toDataURL('image/png').split(',')[1];
+  });
+  await student.getByLabel('Category').selectOption('diagram');
+  await student.getByLabel('Material title').fill('Private study diagram');
+  await student.getByLabel('Attachment (optional)').setInputFiles({
+    name:'diagram.png', mimeType:'image/png', buffer:Buffer.from(png,'base64'),
+  });
+  await student.getByRole('button', { name:'Save material' }).click();
+  await student.getByText('Private study diagram', { exact:true }).click();
+  await student.getByRole('link', { name:'Annotate diagram' }).click();
+  await expect(student.getByRole('button', { name:'Save annotations' })).toBeEnabled();
+  await student.getByRole('button', { name:'Label', exact:true }).click();
+  await student.getByLabel('Label text').fill('Study area');
+  await student.getByLabel('Diagram annotation surface').click({ position:{x:30,y:30} });
+  await student.getByRole('button', { name:'Save annotations' }).click();
+  await expect(student.getByText('Annotations saved.')).toBeVisible();
+  await student.reload();
+  await expect(student.getByRole('button', { name:'Undo last mark' })).toBeEnabled();
+  const [diagram] = await Promise.all([
+    student.waitForEvent('download'), student.getByRole('button', { name:'Download annotated image' }).click(),
+  ]);
+  expect(diagram.suggestedFilename()).toBe('saint-alice-annotated-diagram.png');
+
   const other = await browser.newPage();
   await signIn(other,'DEMO-OTHER');
   expect((await other.request.get(new URL(shared!,course).href)).status()).toBe(404);

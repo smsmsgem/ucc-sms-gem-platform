@@ -44,3 +44,5 @@ Apply additive migration `005_pbl_groups.sql` before deploying the group workspa
 Cohort admins create public-to-cohort courses under modules and can publish authorized materials. Students keep private course notes, objectives, guides, links, past questions and diagrams alongside class materials. Library attachments accept PDFs, PNGs and JPEGs through 3 MB and are stored in Neon for this release. Downloads always check cohort or owner access. Private readings support folders and saved completion percentages. The personal learning planner remains linked from Courses.
 
 Apply additive migration `006_course_library.sql` before release. Web deployment rollback preserves course and attachment records.
+
+Image diagrams support private pen, highlight, and label marks that can be saved and exported as PNG. Shared diagrams retain separate annotations per student. Deploy this with additive migration `007_diagram_annotations.sql`.
