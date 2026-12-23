@@ -10,7 +10,7 @@ h2 { font-size: 1.2rem; font-weight: 700; margin-bottom: .85rem; }
 button { display: inline-flex; justify-content: center; align-items: center; gap: .55rem; min-height: 44px; padding: .6rem 1rem; border-radius: .6rem; background: var(--accent); color: white; font-weight: 650; cursor: pointer; }
 button:disabled { opacity: .7; cursor: wait; }
 .secondary { background: #e6f2ef; color: #164d47; }
-input, select { width: 100%; min-height: 44px; padding: .6rem .8rem; font: inherit; border-radius: .55rem; border: 1px solid #9cadaa; background: white; }
+input, select, textarea { width: 100%; min-height: 44px; padding: .6rem .8rem; font: inherit; border-radius: .55rem; border: 1px solid #9cadaa; background: white; }
 label { display: grid; gap: .35rem; font-weight: 650; }
 .fields { display: grid; gap: 1rem; margin-top: 1.15rem; }
 .fields button { justify-self: start; }
@@ -57,4 +57,44 @@ th, td { padding: .7rem .35rem; border-bottom: 1px solid var(--line); }
 }
 @media (min-width: 1050px) {
   .workspace-grid { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+}
+
+.workspace-banner { position: relative; overflow: hidden; padding: clamp(1.4rem, 4vw, 3.4rem); border-radius: 1.15rem; color: white; background: radial-gradient(ellipse at 98% 0%, #287872 0%, transparent 62%), #123d40; }
+.workspace-banner .eyebrow { color: #b8e8dd; }
+.workspace-banner p:last-child { margin-top: .75rem; color: #d4eeea; }
+.home-shortcuts, .workspace-catalog { margin-top: 1rem; display: grid; gap: 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.shortcut-card { display: grid; position: relative; gap: .4rem; text-decoration: none; }
+.shortcut-card:hover, .catalog-section li a:hover { border-color: #7ba39e; background: #f0f8f6; }
+.shortcut-arrow { position: absolute; right: 1rem; top: 1rem; color: var(--accent); }
+.catalog-icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: .7rem; background: #e2f2ee; color: var(--accent); }
+.catalog-section { scroll-margin-top: 1rem; }
+.catalog-heading { display: flex; align-items: center; gap: .75rem; margin-bottom: .7rem; }
+.catalog-heading h2 { margin: 0; }
+.catalog-section li a { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .65rem .45rem; min-height: 44px; border-top: 1px solid var(--line); }
+.tool-heading { margin-bottom: 1.5rem; }
+.tool-heading a, .workspace-inline-link { color: var(--accent); font-weight: 650; text-decoration: underline; text-underline-offset: .2em; }
+.tool-heading h1 { margin-block: .5rem; }
+.workspace-inline-link { display: inline-block; margin-top: .65rem; }
+.tool-side { display: grid; gap: 1rem; }
+.planner-entries > li { border-top: 1px solid var(--line); padding-block: .6rem; overflow-wrap: anywhere; }
+.planner-entries summary, .entry-edit summary { cursor: pointer; padding-block: .45rem; min-height: 44px; }
+.planner-entries time, .entry-status { display: inline-block; margin-left: .5rem; font-size: .82rem; color: var(--muted); }
+.entry-status { background: #e2f2ee; border-radius: .35rem; padding: .1rem .4rem; }
+.entry-note { white-space: pre-wrap; margin: .5rem 0; }
+.entry-toggle { margin-block: .6rem; }
+.entry-edit { padding-top: .2rem; }
+.profile-list > div { display: grid; gap: .2rem; padding: .75rem 0; border-bottom: 1px solid var(--line); }
+.profile-list dt { font-weight: 650; }
+.guide-list { list-style: decimal; padding-left: clamp(2rem, 6vw, 3.6rem); }
+.guide-list li { padding: .55rem 0; }
+.timer-readout { font-variant-numeric: tabular-nums; font-size: 2.6rem; font-weight: 700; margin-block: .6rem; }
+.timer-controls { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
+.backup-confirm { display: flex; align-items: center; font-weight: 500; }
+.backup-confirm input { width: 1.2rem; min-height: 1.2rem; }
+textarea { resize: vertical; }
+@media (max-width: 550px) {
+  .workspace-catalog { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 1050px) {
+  .home-shortcuts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }

@@ -1,4 +1,4 @@
-import { BookOpen, LayoutDashboard, LogOut, Menu, ShieldCheck } from 'lucide-react';
+import { BookOpen, LayoutDashboard, LibraryBig, LogOut, Menu, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { canAccessAdmin, type Role } from '../lib/session';
 import { logout } from './actions';
@@ -14,18 +14,20 @@ export function AccessShell({ children }: { children: React.ReactNode }) {
   </main>;
 }
 
-function WorkspaceLinks({ consolePage, showConsole }: { consolePage: boolean; showConsole: boolean }) {
+function WorkspaceLinks({ consolePage, workspacePage, showConsole }: { consolePage: boolean; workspacePage: boolean; showConsole: boolean }) {
   return <>
-    <Link aria-current={consolePage ? undefined : 'page'} href="/dashboard"><LayoutDashboard aria-hidden size={19} />Home</Link>
+    <Link aria-current={consolePage || workspacePage ? undefined : 'page'} href="/dashboard"><LayoutDashboard aria-hidden size={19} />Home</Link>
+    <Link href="/workspace" aria-current={workspacePage ? 'page' : undefined}><LibraryBig aria-hidden size={19} />Workspace</Link>
     {showConsole && <Link aria-current={consolePage ? 'page' : undefined} href="/admin/roster">
       <ShieldCheck aria-hidden size={19} />Admin Console
     </Link>}
   </>;
 }
 
-export function Shell({ role, consolePage = false, children }: {
+export function Shell({ role, consolePage = false, workspacePage = false, children }: {
   role: Role;
   consolePage?: boolean;
+  workspacePage?: boolean;
   children: React.ReactNode;
 }) {
   const showConsole = canAccessAdmin(role);
@@ -34,12 +36,12 @@ export function Shell({ role, consolePage = false, children }: {
     <aside className="sidebar">
       <Brand />
       <nav className="desktop-nav" aria-label="Workspace">
-        <WorkspaceLinks consolePage={consolePage} showConsole={showConsole} />
+        <WorkspaceLinks consolePage={consolePage} workspacePage={workspacePage} showConsole={showConsole} />
       </nav>
       <details className="mobile-menu">
         <summary><Menu aria-hidden size={22} /><span className="sr-only">Menu</span></summary>
         <nav aria-label="Workspace">
-          <WorkspaceLinks consolePage={consolePage} showConsole={showConsole} />
+          <WorkspaceLinks consolePage={consolePage} workspacePage={workspacePage} showConsole={showConsole} />
         </nav>
       </details>
       <form action={logout}><button className="logout"><LogOut aria-hidden size={17} />Sign out</button></form>
