@@ -22,6 +22,13 @@ try {
      VALUES ('demo-a', 'DEMO-STUDENT', 'Demo Student A', 'student', $1, now() + interval '7 days')
      ON CONFLICT (index_number) DO NOTHING`, [code]
   );
+  for (const [index, days] of [['SMSMS000089', 7], ['SMGEM000090', -1]]) {
+    await db.query(
+      `INSERT INTO accounts (cohort_id, index_number, display_name, role, activation_hash, activation_expires_at)
+       VALUES ('system', $1, 'Fictional Super Administrator', 'super_admin', $2, now() + ($3 * interval '1 day'))
+       ON CONFLICT (index_number) DO NOTHING`, [index, code, days]
+    );
+  }
   await db.query('COMMIT');
 } catch (error) {
   await db.query('ROLLBACK');

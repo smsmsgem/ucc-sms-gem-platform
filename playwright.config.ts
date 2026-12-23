@@ -12,7 +12,7 @@ export default defineConfig({
   webServer: {
     command: 'npm run db:migrate && npm run db:seed && npm run start -- --hostname localhost --port 3100',
     url: 'http://localhost:3100/login',
-    env: { LOCAL_DB_PATH: database, DATABASE_URL: '', MIGRATION_DATABASE_URL: '' },
+    env: { LOCAL_DB_PATH: database, DATABASE_URL: '', MIGRATION_DATABASE_URL: '', REGISTRATION_OPEN: '1' },
     timeout: 90_000,
   },
 });

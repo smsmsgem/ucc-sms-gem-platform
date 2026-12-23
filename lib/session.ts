@@ -3,27 +3,31 @@ import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { query } from './db';
 
+export type Role = 'student' | 'admin' | 'super_admin';
+
 type Account = {
   id: string;
   display_name: string;
   cohort_id: string;
   cohort_name: string;
-  role: 'student' | 'admin' | 'super_admin';
+  role: Role;
+  approval_status: 'approved' | 'pending';
 };
 
 const cookieName = 'gem_session';
 const ttl = 8 * 60 * 60;
 export const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 
-function accountHome(role: Account['role']) {
-  return role === 'admin' ? '/admin/roster' : role === 'student' ? '/dashboard' : '/login';
+export function accountHome(account: Pick<Account, 'role' | 'approval_status'>) {
+  if (account.role !== 'student') return '/admin/roster';
+  return account.approval_status === 'pending' ? '/pending' : '/dashboard';
 }
 
 export async function currentAccount() {
   const token = (await cookies()).get(cookieName)?.value;
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return undefined;
   const [account] = await query<Account>(
-    `SELECT a.id, a.display_name, a.role, a.cohort_id, c.name AS cohort_name
+    `SELECT a.id, a.display_name, a.role, a.approval_status, a.cohort_id, c.name AS cohort_name
      FROM sessions s JOIN accounts a ON a.id = s.account_id
      JOIN cohorts c ON c.id = a.cohort_id
      WHERE s.token_hash = $1 AND s.expires_at > now() AND NOT a.suspended`, [digest(token)]
@@ -34,7 +38,10 @@ export async function currentAccount() {
 export async function requireRole(role: 'student' | 'admin') {
   const account = await currentAccount();
   if (!account) redirect('/login');
-  if (account.role !== role) redirect(accountHome(account.role));
+  if (account.approval_status !== 'approved' ||
+      (account.role !== role && !(role === 'admin' && account.role === 'super_admin'))) {
+    redirect(accountHome(account));
+  }
   return account;
 }
 
@@ -45,7 +52,7 @@ export async function endSession() {
   jar.delete(cookieName);
 }
 
-export async function startSession(id: string, role: 'student' | 'admin') {
+export async function startSession(id: string, account: Pick<Account, 'role' | 'approval_status'>) {
   await endSession();
   const token = randomBytes(32).toString('hex');
   await query(
@@ -56,10 +63,10 @@ export async function startSession(id: string, role: 'student' | 'admin') {
   (await cookies()).set(cookieName, token, {
     httpOnly: true, secure, sameSite: 'lax', path: '/', maxAge: ttl,
   });
-  redirect(accountHome(role));
+  redirect(accountHome(account));
 }
 
-export async function throttle(kind: 'login' | 'activation', index: string) {
+export async function throttle(kind: 'login' | 'activation' | 'registration', index: string) {
   const buckets = ['global', digest(index)];
   const rows = await query<{ bucket: string; attempts: number }>(
     `INSERT INTO auth_buckets AS b (bucket, attempts, expires_at)
