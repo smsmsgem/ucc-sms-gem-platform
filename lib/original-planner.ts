@@ -5,6 +5,7 @@ export const archiveDirectory = join(process.cwd(), 'reference', 'original');
 
 const workerRegistration = '<script>if("serviceWorker" in navigator && location.protocol!=="file:"){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}</script>';
 const navigationMarker = '<div class="side-label">YOUR WORKSPACE</div>';
+const polish = readFile(join(process.cwd(), 'lib', 'planner-polish.css'), 'utf8');
 const source = readFile(join(archiveDirectory, 'index.html'), 'utf8');
 
 function scriptValue(value: unknown) {
@@ -49,6 +50,7 @@ export async function plannerHtml(account: { namespace: string; name: string; ad
   </script>`;
   return original
     .replace(workerRegistration, '')
+    .replace("pageTitle('Your academic command centre','Your personal learning, classes, deadlines and PBL responsibilities — connected.')", "pageTitle('Home','')")
     .replaceAll('<script>', `<script nonce="${nonce}">`)
     .replace(/href="(apple-touch-icon\.png|icon-192\.png|icon-512\.png|manifest\.webmanifest)"/g, 'href="/planner/$1"')
     .replace('id="menuBtn">', 'id="menuBtn" aria-label="Open menu">')
@@ -57,7 +59,7 @@ export async function plannerHtml(account: { namespace: string; name: string; ad
       .legacy-account{margin-bottom:8px}
       .legacy-account-link{display:block;padding:10px 12px;color:inherit;font-weight:700}
       #legacy-sign-out button{width:100%;text-align:left}
-    </style>${bootstrap}</head><body><div class="layout">`)
+    </style><style>${await polish}</style>${bootstrap}</head><body><div class="layout">`)
     .replace("profile:{name:'Josephine Jessica Ackah',preferredName:'Jess',aliases:['Jess']}", "profile:{name:plannerAccountName,preferredName:plannerAccountName.split(' ')[0],aliases:[]}")
     .replaceAll("db.profile.name='Josephine Jessica Ackah'", 'db.profile.name=plannerAccountName')
     .replaceAll("db.profile.preferredName='Jess'", "db.profile.preferredName=plannerAccountName.split(' ')[0]")

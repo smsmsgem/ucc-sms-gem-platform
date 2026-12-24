@@ -107,3 +107,24 @@ textarea { resize: vertical; }
 
 .diagram-controls { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; margin-block: .65rem; }
 .diagram-canvas { display: block; max-width: 100%; height: auto; touch-action: none; background: #f2f7f6; border: 1px solid var(--line); }
+
+/* Shared rose palette for account screens and the original planner. */
+.access { background: #fff8fb; grid-template-columns: minmax(0,1fr); align-content: center; padding: clamp(1rem,4vw,3rem); gap: 1.4rem; }
+.access-brand { background: transparent; color: #68455d; text-align: center; padding: 0; gap: .65rem; justify-items: center; }
+.access-brand p { font-size: 1.2rem; letter-spacing: -.02em; font-weight: 750; }
+.access-emblem { display: grid; place-items: center; background: #f7e5ee; color: #a53f79; border-radius: 1.2rem; width: 3.5rem; height: 3.5rem; font-size: 2rem; }
+.access-content { padding: 0; }
+.access-panel { border: 1px solid #ecdce5; box-shadow: 0 12px 40px #74445e0a; padding: clamp(1.3rem,4vw,2.25rem); border-radius: 1.25rem; }
+.access-panel h1 { font-size: 1.65rem; color: #553b4e; letter-spacing: -.03em; margin-bottom: 1.25rem; }
+.access-panel .fields { gap: 1.1rem; }
+.access-panel label { color: #684e60; font-size: .9rem; }
+.access-panel input, .access-panel select { border-color: #d8c4d0; border-radius: .7rem; min-height: 48px; }
+.access-panel button { background: #a53f79; width: 100%; min-height: 48px; border-radius: .7rem; }
+.access-panel a { color: #8e3768; font-size: .9rem; min-height: 34px; }
+.access-panel :focus-visible { outline-color: #a53f79; }
+.admin .sidebar { background: #fff8fb; color: #68455d; border-color: #ecdce5; }
+.admin .desktop-nav a:not([aria-current="page"]):not(:hover) { color: #68455d; }
+.admin .mark { background: #a53f79; }
+.admin .workspace { background: #fffafb; }
+.admin button { background: #a53f79; }
+.admin button.secondary { background: #f7e5ee; color: #8e3768; }

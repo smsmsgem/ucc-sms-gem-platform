@@ -8,9 +8,8 @@ export default async function Login() {
   await connection();
   return <AccessShell>
     <h1>Sign in</h1>
-    <p className="muted">Use your index number to access your workspace.</p>
     <AccessForm />
     {registrationOpen() && <p><Link href="/register">Create a student account</Link></p>}
-    <Link href="/activate">Activate an invited account</Link>
+    <Link href="/forgot-password">Forgot password?</Link>
   </AccessShell>;
 }

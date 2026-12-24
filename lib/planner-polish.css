@@ -1,0 +1,100 @@
+/* Final responsive layout rules for the archived planner. */
+html { scroll-padding-top: 84px; }
+body { font-size: 14px; line-height: 1.5; }
+*, *::before, *::after { box-sizing: border-box; }
+.layout, .main, .content, #view { min-width: 0; }
+.content { width: 100%; max-width: 1440px; }
+#view :is(section, article, form, fieldset, .surface, .surface-head, .toolbar, .form-layout, .form-grid, .grid, .card, .metric, .welcome-copy) { min-width: 0; }
+#view :is(h1,h2,h3,h4,p,strong,b,small,label,a) { overflow-wrap: anywhere; }
+#view :is(h1,h2,h3,h4) { line-height: 1.25; text-wrap: balance; }
+#view p { line-height: 1.6; }
+#view :is(input,select,textarea) { min-width: 0; max-width: 100%; font-size: 16px; }
+#view input:not([type=checkbox]):not([type=radio]):not([type=color]), #view select { min-height: 44px; }
+#view textarea { width: 100%; resize: vertical; }
+#view button { white-space: normal; line-height: 1.4; }
+#view :is(.toolbar,.surface-head,.page-heading,.top-actions) { flex-wrap: wrap; gap: 12px; }
+#view .page-heading { align-items: flex-start; }
+#view .page-heading > div { flex: 1; min-width: 0; }
+#view .page-back-button { flex: 0 0 40px; }
+#view .surface-head > div { flex: 1 1 220px; }
+#view :is(.button,.icon-btn,.link-btn) { min-height: 40px; }
+#view .rich-toolbar { display: flex; flex-wrap: wrap; gap: 6px; position: static; }
+#view .rich-editor { overflow-x: auto; overflow-wrap: anywhere; }
+#view .rich-editor img { max-width: 100%; }
+#view table { max-width: 100%; }
+#view :is(.table-wrap,.timetable-wrap,.table-scroll) { overflow-x: auto; max-width: 100%; }
+#view .release-chip, .release-chip { display: none; }
+#view .kicker, #view .mini-kicker { letter-spacing: .08em; line-height: 1.5; }
+#view .page-heading .kicker { display: none; }
+.sidebar { overflow-y: auto; overscroll-behavior: contain; }
+.sidebar .brand { flex-shrink: 0; padding-bottom: 20px; }
+.sidebar .brand > div { min-width: 0; }
+.sidebar .nav { flex-shrink: 0; }
+.sidebar .nav :is(button,a) { min-height: 44px; font-size: 13px; line-height: 1.4; }
+.sidebar .nav button span { flex-shrink: 0; }
+.sidebar .legacy-account { margin: 0 0 16px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.sidebar .legacy-account-link { text-decoration: none; border-radius: 12px; padding: 12px 13px; color: var(--ink); }
+.sidebar .legacy-account-link:hover { background: var(--pink); }
+.sidebar .side-note { display: none; }
+.sidebar .side-foot { margin-top: 20px; padding-bottom: 20px; line-height: 1.8; }
+:focus-visible { outline: 3px solid #a53f79; outline-offset: 3px; }
+dialog { max-width: calc(100vw - 24px); max-height: calc(100dvh - 32px); overflow: auto; }
+dialog :is(input,select,textarea) { max-width: 100%; font-size: 16px; }
+@media (min-width: 1025px) {
+  .sidebar { width: 252px; transform: none !important; padding: 24px 16px; }
+  .main { margin-left: 252px !important; }
+  .topbar { padding-inline: 28px; }
+  .content { padding: 28px; }
+  .menu-btn, .mobile-dock, .drawer-backdrop { display: none !important; }
+}
+@media (max-width: 1024px) {
+  .sidebar { width: min(300px,86vw); max-width: 86vw; padding: 22px 16px max(24px,env(safe-area-inset-bottom)); height: 100dvh; transform: translateX(-105%) !important; }
+  .sidebar.open { transform: translateX(0) !important; }
+  .main { margin-left: 0 !important; }
+  .menu-btn { display: grid !important; place-items: center; }
+  .drawer-backdrop.show { display: block; position: fixed; inset: 0; background: #30212c66; z-index: 9; }
+  .sidebar { z-index: 20; }
+  .topbar { height: auto; min-height: 64px; padding: 10px 16px; gap: 8px; }
+  .content { padding: 20px 16px calc(100px + env(safe-area-inset-bottom)); }
+  .mobile-dock { display: flex !important; justify-content: space-around; width: 100%; left: 0; right: 0; bottom: 0; padding-bottom: env(safe-area-inset-bottom); }
+  .mobile-dock button { min-width: 0; flex: 1; padding-inline: 4px; min-height: 58px; }
+}
+@media (max-width: 600px) {
+  #view :is(.grid,.grid-2,.grid-3,.form-layout,.form-grid,.dashboard-grid,.setting-grid,.settings-grid,.notebook-layout,.notebook-grid,.aw-grid,.library-grid,.book-grid,.subject-grid,.role-cards,.metrics,.metric-grid,.action-grid) { grid-template-columns: minmax(0,1fr) !important; }
+  #view .surface { padding: 16px; }
+  #view .page-heading h1 { font-size: 24px; margin-top: 0; }
+  #view .page-heading p { font-size: 13px; }
+  #view :is(.hero,.welcome-card,.aw-hero,.classes-hero) { padding: 20px; flex-wrap: wrap; gap: 16px; }
+  #view .hero-symbol, #view .aw-hero-emoji { display: none; }
+  #view .toolbar > .button { flex: 1 1 140px; }
+  #view .form-layout > *, #view .form-grid > * { grid-column: auto !important; }
+  #view .surface-head > div { flex-basis: 100%; }
+  #view .home-watch-actions { grid-template-columns: minmax(0,1fr); }
+  #view .home-weekend-grid { grid-template-columns: minmax(0,1fr); }
+  .crumb { min-width: 0; font-size: 12px; }
+  .crumb b { overflow-wrap: anywhere; }
+  .top-right { flex-shrink: 0; }
+}
+
+#view .weekly-inspiration { display: none; }
+#view .welcome-card .hero-pill, #view .welcome-copy > p { display: none; }
+#view .welcome-card { border-radius: 20px; }
+#view .welcome-copy h2 { font-size: clamp(23px,3vw,32px); line-height: 1.3; }
+#view .metric { padding: 16px; gap: 10px; }
+#view .metric small, #view .metric-label { font-size: 12px; line-height: 1.4; }
+#view .surface-head h3 { font-size: 17px; }
+#view .surface-head p, #view .empty-state, #view .subtle { font-size: 13px; line-height: 1.6; }
+#view .empty-state { padding: 22px 16px; }
+#view .action-grid button { padding: 16px; }
+#view .action-grid b, #view .action-grid strong { font-size: 14px; }
+#view .action-grid small { font-size: 12px; line-height: 1.5; }
+#view .medical-word-top { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+#view .medical-word-date { margin-left: auto; }
+#view .medical-word-note { display: none; }
+#view .page-heading > p:empty { display: none; }
+#view .page-heading p:empty { display: none; }
+@media(max-width:600px) {
+  #view .metrics { grid-template-columns: repeat(2,minmax(0,1fr)) !important; gap: 10px; }
+  #view .metric { padding: 12px; }
+  #view .metric strong, #view .metric b { font-size: 23px; }
+}

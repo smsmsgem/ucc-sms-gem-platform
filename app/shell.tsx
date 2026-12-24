@@ -9,7 +9,7 @@ function Brand() {
 
 export function AccessShell({ children }: { children: React.ReactNode }) {
   return <main className="access">
-    <div className="access-brand"><Brand /><p>Academic workspace</p></div>
+    <div className="access-brand"><span className="access-emblem" aria-hidden>✳</span><p>My Medical School</p></div>
     <div className="access-content"><div className="panel access-panel">{children}</div></div>
   </main>;
 }
