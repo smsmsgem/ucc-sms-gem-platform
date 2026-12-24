@@ -75,3 +75,8 @@ The authenticated planner uses a blue and white home overview with a personal gr
 ### Compact daily check-in
 
 The first-login check-in now uses the active palette and a compact 440px dialog. It shows the next PBL meeting and role, plus the first three pending research tasks, personal to-dos and assignments ordered by due date. Completed work is excluded. The greeting, decorative symbols, introductory paragraph, role advice and footer explanation are removed. Open briefing remains the primary action, with Hear briefing and Later underneath. View tasks opens the task section. Existing briefing/listening actions remain in use; no new audio generation or database changes are introduced. Revert this change to restore the previous check-in.
+
+
+### Photo-card actions and compact headers
+
+The agenda, attention and PBL cards use full-colour photographs without gradient overlays. Solid backing is limited to text and action areas for readable contrast. Agenda and attention each end with View all →; their add controls are removed from Home. PBL has one Open PBL → link instead of the duplicated top link, with role briefings retained when a meeting is scheduled. The theme control uses a palette symbol. App and sidebar headers share a 64px baseline. The hamburger is hidden whenever the sidebar is expanded; its close control restores the hamburger. Admin Console has a shield emoji, hidden from its accessible name. No storage or database changes.
