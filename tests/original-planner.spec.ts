@@ -59,8 +59,8 @@ test('the ZIP planner keeps its mobile dock and original timetable and PBL tools
     await notebook(page);
     await page.locator('.mobile-dock button[data-page="academics"]').click();
     await expect(page.locator('#navTitle')).toContainText(/timetable/i);
-    await page.locator('#menuBtn').click();
-    await page.locator('#sidebar button[data-page="pbl"]').click();
+    await page.locator('.mobile-dock button[data-page="academicworld"]').click();
+    await page.locator('#view button[data-page="pbl"]').click();
     await expect(page.locator('#navTitle')).toContainText(/PBL/i);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   } finally {
