@@ -50,6 +50,7 @@ export async function plannerHtml(account: { namespace: string; name: string; ad
   </script>`;
   return original
     .replace(workerRegistration, '')
+    .replace("pageTitle('Your academic command centre','Your personal learning, classes, deadlines and PBL responsibilities — connected.')", "pageTitle('Home','')")
     .replaceAll('<script>', `<script nonce="${nonce}">`)
     .replace(/href="(apple-touch-icon\.png|icon-192\.png|icon-512\.png|manifest\.webmanifest)"/g, 'href="/planner/$1"')
     .replace('id="menuBtn">', 'id="menuBtn" aria-label="Open menu">')
