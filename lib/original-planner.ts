@@ -25,7 +25,7 @@ export async function plannerHtml(account: { namespace: string; name: string; ad
     ${account.admin ? '<a class="legacy-account-link" href="/admin/roster">Admin Console</a>' : ''}
     <form action="/planner/sign-out" method="post" id="legacy-sign-out"><button type="submit">Sign out</button></form>
   </nav>`;
-  const bootSkeleton = `<div id="plannerBootSkeleton" class="planner-boot-skeleton" role="status" aria-label="Loading workspace"><div class="boot-sidebar" aria-hidden="true"><div class="boot-bar boot-brand"></div><div class="boot-bar boot-nav"></div><div class="boot-bar boot-nav"></div><div class="boot-bar boot-nav"></div><div class="boot-bar boot-nav short"></div></div><div class="boot-main"><div class="boot-topbar"><div class="boot-circle"></div><div class="boot-top-right"><div class="boot-circle"></div><div class="boot-circle"></div></div></div><div class="boot-content"><div class="boot-hero"><div class="boot-bar boot-title"></div><div class="boot-bar boot-sub"></div><div class="boot-pill boot-search"></div></div><div class="boot-word-bar"></div><div class="boot-cmd-grid"><div class="boot-surface"><div class="boot-bar boot-card-h"></div><div class="boot-bar boot-line"></div><div class="boot-bar boot-line short"></div></div><div class="boot-surface"><div class="boot-bar boot-card-h"></div><div class="boot-bar boot-line"></div><div class="boot-bar boot-line short"></div></div></div><div class="boot-pbl-surface"><div class="boot-pbl-head"><div class="boot-bar boot-card-h"></div></div><div class="boot-pbl-cols"><div class="boot-pbl-col"><div class="boot-bar boot-line"></div><div class="boot-bar boot-line short"></div></div><div class="boot-pbl-col"><div class="boot-bar boot-line"></div><div class="boot-bar boot-line short"></div></div></div></div><div class="boot-workspace"><div class="boot-section-head"><div class="boot-bar boot-sec-title"></div><div class="boot-bar boot-sec-link"></div></div><div class="boot-ws-row"><div class="boot-ws-card"></div><div class="boot-ws-card"></div><div class="boot-ws-card"></div><div class="boot-ws-card"></div></div></div></div><div class="boot-dock" aria-hidden="true"><div class="boot-dock-pill"></div><div class="boot-dock-pill"></div><div class="boot-dock-pill"></div><div class="boot-dock-pill"></div><div class="boot-dock-pill"></div></div></div></div>`;
+  const bootSkeleton = `<div id="plannerBootSkeleton" class="planner-boot-skeleton" role="status" aria-label="Loading workspace"><div class="boot-sidebar" aria-hidden="true"><div class="boot-bar boot-brand"></div><div class="boot-bar boot-nav"></div><div class="boot-bar boot-nav"></div><div class="boot-bar boot-nav"></div><div class="boot-bar boot-nav short"></div></div><div class="boot-main"><div class="boot-topbar"><div class="boot-circle boot-menu-circle"></div><div class="boot-pill boot-search"></div><div class="boot-top-right"><div class="boot-circle"></div><div class="boot-circle"></div></div></div><div class="boot-content"><div class="boot-hero"><div class="boot-bar boot-salute"></div><div class="boot-bar boot-title"></div><div class="boot-bar boot-sub"></div></div><div class="boot-inspiration"><div class="boot-bar boot-insp-pill"></div><div class="boot-insp-copy"><div class="boot-bar boot-insp-title"></div><div class="boot-bar boot-insp-line"></div></div></div><div class="boot-word-bar"></div><div class="boot-cmd-grid"><div class="boot-surface"><div class="boot-bar boot-card-h"></div><div class="boot-bar boot-line"></div><div class="boot-bar boot-line short"></div></div><div class="boot-surface"><div class="boot-bar boot-card-h"></div><div class="boot-bar boot-line"></div><div class="boot-bar boot-line short"></div></div></div><div class="boot-pbl-surface"><div class="boot-pbl-head"><div class="boot-bar boot-card-h"></div></div><div class="boot-pbl-cols"><div class="boot-pbl-col"><div class="boot-bar boot-line"></div><div class="boot-bar boot-line short"></div></div><div class="boot-pbl-col"><div class="boot-bar boot-line"></div><div class="boot-bar boot-line short"></div></div></div></div><div class="boot-workspace"><div class="boot-section-head"><div class="boot-bar boot-sec-title"></div><div class="boot-bar boot-sec-link"></div></div><div class="boot-ws-row"><div class="boot-ws-card"></div><div class="boot-ws-card"></div><div class="boot-ws-card"></div><div class="boot-ws-card"></div></div></div></div><div class="boot-dock" aria-hidden="true"><div class="boot-dock-pill"></div><div class="boot-dock-pill"></div><div class="boot-dock-pill"></div><div class="boot-dock-pill"></div><div class="boot-dock-pill"></div></div></div></div>`;
   const bootstrap = `<script nonce="${nonce}">
     const { namespace: plannerNamespace, name: plannerAccountName } = ${scriptValue(account)};
     const plannerStorage = window.localStorage;
@@ -81,6 +81,8 @@ export async function plannerHtml(account: { namespace: string; name: string; ad
       if (event.target instanceof HTMLImageElement && event.target.parentElement?.classList.contains('book-cover-image')) {
         event.target.style.display = 'none';
         event.target.parentElement.classList.add('cover-fallback');
+      } else if (event.target instanceof HTMLImageElement && event.target.classList.contains('home-inspiration-img')) {
+        event.target.style.display = 'none';
       }
     }, true);
   </script>`;
@@ -90,22 +92,29 @@ export async function plannerHtml(account: { namespace: string; name: string; ad
     .planner-boot-skeleton{position:fixed;inset:0;z-index:9999;display:flex;background:var(--app-bg,#fdf6f9);opacity:1;transition:opacity .22s ease;overflow:hidden}
     .planner-boot-skeleton.is-hidden{opacity:0;pointer-events:none}
     .boot-sidebar{width:252px;flex-shrink:0;background:var(--app-surface,#fff);border-right:1px solid var(--app-line,#efd9e4);padding:22px 18px;display:flex;flex-direction:column;gap:14px}
-    .boot-main{flex:1;min-width:0;display:flex;flex-direction:column;background:radial-gradient(circle at 88% 0%,color-mix(in srgb,var(--app-hero,#ea7fb0) 55%,transparent) 0%,transparent 48%),linear-gradient(180deg,var(--app-accent,#c83e7b) 0%,var(--app-hero,#ea7fb0) 185px,color-mix(in srgb,var(--app-hero,#ea7fb0) 32%,var(--app-bg,#fdf6f9)) 305px,var(--app-bg,#fdf6f9) 430px);background-repeat:no-repeat}
-    html[data-theme="dark"] .boot-main{background:radial-gradient(circle at 88% 0%,color-mix(in srgb,var(--app-accent,#acc3ff) 26%,transparent) 0%,transparent 48%),linear-gradient(180deg,var(--app-hero,#253f79) 0%,color-mix(in srgb,var(--app-hero,#253f79) 58%,var(--app-bg,#101725)) 185px,color-mix(in srgb,var(--app-hero,#253f79) 18%,var(--app-bg,#101725)) 305px,var(--app-bg,#101725) 430px);background-repeat:no-repeat}
-    .boot-topbar{height:64px;padding:10px 24px;display:flex;align-items:center;justify-content:space-between}
-    .boot-top-right{display:flex;gap:12px}
-    .boot-circle{width:42px;height:42px;border-radius:50%;background:#ffffff30}
+    .boot-main{flex:1;min-width:0;display:flex;flex-direction:column;background:radial-gradient(circle at 88% 0%,color-mix(in srgb,var(--app-hero,#ea7fb0) 55%,transparent) 0%,transparent 48%),linear-gradient(180deg,var(--app-accent,#c83e7b) 0%,var(--app-hero,#ea7fb0) 170px,color-mix(in srgb,var(--app-hero,#ea7fb0) 30%,var(--app-bg,#fdf6f9)) 295px,var(--app-bg,#fdf6f9) 420px);background-repeat:no-repeat}
+    html[data-theme="dark"] .boot-main{background:radial-gradient(circle at 88% 0%,color-mix(in srgb,var(--app-accent,#acc3ff) 26%,transparent) 0%,transparent 48%),linear-gradient(180deg,var(--app-hero,#253f79) 0%,color-mix(in srgb,var(--app-hero,#253f79) 58%,var(--app-bg,#101725)) 170px,color-mix(in srgb,var(--app-hero,#253f79) 18%,var(--app-bg,#101725)) 295px,var(--app-bg,#101725) 420px);background-repeat:no-repeat}
+    .boot-topbar{height:64px;padding:10px 24px;display:flex;align-items:center;justify-content:space-between;gap:14px}
+    .boot-top-right{display:flex;gap:12px;flex-shrink:0}
+    .boot-circle{width:42px;height:42px;border-radius:50%;background:#ffffff30;flex-shrink:0}
+    .boot-menu-circle{display:none}
     .boot-content{width:100%;max-width:1280px;margin:0 auto;padding:8px 32px 48px}
-    .boot-hero{padding:8px 0 24px}
+    .boot-hero{padding:6px 0 20px}
     .boot-bar,.boot-pill,.boot-card,.boot-ws-card{position:relative;overflow:hidden}
     .boot-bar::after,.boot-pill::after,.boot-card::after,.boot-ws-card::after{content:'';position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent 0%,#ffffff2e 50%,transparent 100%);animation:bootShimmer 1.35s infinite}
     @keyframes bootShimmer{100%{transform:translateX(100%)}}
     .boot-brand{height:24px;width:72%;border-radius:8px;background:var(--app-soft,#faeaf2);margin-bottom:18px}
     .boot-nav{height:36px;width:100%;border-radius:10px;background:var(--app-soft,#faeaf2)}
     .boot-nav.short{width:76%}
-    .boot-title{height:36px;width:190px;border-radius:10px;background:#ffffff3d}
-    .boot-sub{height:16px;width:230px;max-width:75%;margin-top:10px;border-radius:8px;background:#ffffff2b}
-    .boot-search{height:52px;max-width:600px;margin-top:20px;border-radius:999px;background:color-mix(in srgb,var(--app-surface,#fff) 92%,transparent);box-shadow:0 10px 28px #0f172a18}
+    .boot-salute{height:16px;width:130px;border-radius:7px;background:#ffffff30}
+    .boot-title{height:34px;width:280px;max-width:85%;margin-top:6px;border-radius:10px;background:#ffffff3d}
+    .boot-sub{height:15px;width:210px;max-width:72%;margin-top:8px;border-radius:8px;background:#ffffff2b}
+    .boot-search{flex:1;height:42px;max-width:460px;border-radius:999px;background:#ffffff30}
+    .boot-inspiration{display:flex;flex-direction:column;justify-content:space-between;min-height:286px;padding:22px 28px 26px;border-radius:26px;margin-bottom:18px;background:var(--app-soft,#faeaf2);border:1px solid var(--app-line,#efd9e4);overflow:hidden}
+    .boot-insp-pill{height:27px;width:136px;border-radius:999px;background:var(--app-surface,#fff)}
+    .boot-insp-copy{display:flex;flex-direction:column;gap:10px;max-width:440px}
+    .boot-insp-title{height:28px;width:230px;max-width:85%;border-radius:8px;background:var(--app-surface,#fff)}
+    .boot-insp-line{height:14px;width:300px;max-width:95%;border-radius:6px;background:var(--app-surface,#fff);opacity:.85}
     .boot-word-bar{height:84px;border-radius:24px;margin-bottom:18px;background:linear-gradient(125deg,var(--app-word,#8d2555) 0%,var(--app-accent,#c83e7b) 56%,var(--app-hero,#ea7fb0) 100%);opacity:.86;position:relative;overflow:hidden}
     .boot-word-bar::after{content:'';position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent 0%,#ffffff26 50%,transparent 100%);animation:bootShimmer 1.35s infinite}
     .boot-cmd-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
@@ -127,6 +136,7 @@ export async function plannerHtml(account: { namespace: string; name: string; ad
     .boot-dock{display:none}
     @media(max-width:1024px){
       .boot-sidebar{display:none}
+      .boot-menu-circle{display:block}
       .boot-topbar{padding:10px 20px}
       .boot-content{padding:8px 20px 112px}
       .boot-ws-row{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -139,6 +149,9 @@ export async function plannerHtml(account: { namespace: string; name: string; ad
     }
     @media(max-width:760px){
       .boot-cmd-grid{grid-template-columns:1fr;gap:14px}
+    }
+    @media(max-width:720px){
+      .boot-inspiration{min-height:282px;padding:18px 18px 20px;border-radius:22px;margin-bottom:14px}
     }
     @media(max-width:600px){
       .boot-topbar{padding:10px 16px}

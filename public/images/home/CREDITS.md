@@ -9,3 +9,4 @@ Real photographs downloaded from Pexels on 24 December 2026 under the [Pexels Li
 | pbl.jpg | Monstera Production | https://www.pexels.com/photo/diverse-students-discussing-project-at-table-6238033/ |
 | library.jpg | Yaroslav Shuraev | https://www.pexels.com/photo/students-studying-together-at-a-library-6283211/ |
 | study.jpg | Negative Space | https://www.pexels.com/photo/coffee-notebook-writing-computer-34607/ |
+| weekly-inspiration.jpg | Thirdman | https://www.pexels.com/photo/a-smiling-doctor-using-his-phone-5327914/ |
