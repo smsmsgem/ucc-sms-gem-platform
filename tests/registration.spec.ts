@@ -29,27 +29,32 @@ async function activate(page: Page, index: string) {
 
 test('student auto-approval, normalized sign-in, and index uniqueness', async ({ page }) => {
   await register(page, 'sm/gem/00/0042', 'Fictional Automatic Student');
+  await expect(page).toHaveURL(/\/planner$/);
+  await page.goto('/previous-dashboard');
   await expect(page.getByRole('heading', { name: 'Welcome, Fictional Automatic Student' })).toBeVisible();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await register(page, 'SMGEM000042', 'Fictional Duplicate Student');
   await expect(page.getByText(/registration could not be completed/)).toBeVisible();
   await signIn(page, 'SMGEM000042');
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/planner$/);
   await page.goto('/admin/roster');
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/planner$/);
 });
 
 test('manual review is cohort-scoped and privileged invitations are private', async ({ page, browser }) => {
   await register(page, 'SM/SMS/00/0043', 'Fictional Manual Student');
   await expect(page).toHaveURL(/\/pending$/);
-  await page.goto('/dashboard');
+  await page.goto('/previous-dashboard');
   await expect(page).toHaveURL(/\/pending$/);
 
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const admin = await context.newPage();
   await signIn(admin, 'DEMO-ADMIN');
-  await expect(admin).toHaveURL(/\/dashboard$/);
-  await admin.locator('summary').filter({ hasText: 'Menu' }).click();
+  await expect(admin).toHaveURL(/\/planner$/);
+  await admin.locator('#onboardSkip').or(admin.locator('#closeDaily')).waitFor();
+  if (await admin.locator('#onboardSkip').isVisible()) await admin.locator('#onboardSkip').click();
+  await admin.locator('#closeDaily').click();
+  await admin.locator('#menuBtn').click();
   await admin.getByRole('link', { name: 'Admin Console' }).click();
   await expect(admin.getByRole('heading', { name: 'Student roster' })).toBeVisible();
   await expect(admin.getByText('Fictional Manual Student')).toHaveCount(0);
@@ -60,25 +65,31 @@ test('manual review is cohort-scoped and privileged invitations are private', as
   await activate(admin, 'SM/GEM/00/0090');
   await expect(admin.getByText('Check your details and try again later.')).toBeVisible();
   await activate(admin, 'SMSMS000089');
-  await expect(admin).toHaveURL(/\/dashboard$/);
-  await admin.locator('summary').filter({ hasText: 'Menu' }).click();
+  await expect(admin).toHaveURL(/\/planner$/);
+  await admin.locator('#onboardSkip').or(admin.locator('#closeDaily')).waitFor();
+  if (await admin.locator('#onboardSkip').isVisible()) await admin.locator('#onboardSkip').click();
+  await admin.locator('#closeDaily').click();
+  await admin.locator('#menuBtn').click();
   await admin.getByRole('link', { name: 'Admin Console' }).click();
   await expect(admin.getByText('Platform administration')).toBeVisible();
   await admin.getByRole('button', { name: 'Approve Fictional Manual Student' }).click();
   await expect(admin.getByRole('row', { name: /Fictional Manual Student/ })).toContainText('Active');
   await page.reload();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/planner$/);
 
   await admin.getByRole('button', { name: 'Sign out' }).click();
   await activate(admin, 'SM/SMS/00/0089');
   await expect(admin.getByText('Check your details and try again later.')).toBeVisible();
   await signIn(admin, 'SM/SMS/00/0089');
-  await expect(admin).toHaveURL(/\/dashboard$/);
-  await admin.locator('summary').filter({ hasText: 'Menu' }).click();
+  await expect(admin).toHaveURL(/\/planner$/);
+  await admin.locator('#onboardSkip').or(admin.locator('#closeDaily')).waitFor();
+  if (await admin.locator('#onboardSkip').isVisible()) await admin.locator('#onboardSkip').click();
+  await admin.locator('#closeDaily').click();
+  await admin.locator('#menuBtn').click();
   await admin.getByRole('link', { name: 'Admin Console' }).click();
   await expect(admin.getByText('Platform administration')).toBeVisible();
   await admin.locator('summary').filter({ hasText: 'Menu' }).click();
   await admin.getByRole('link', { name: 'Home' }).click();
-  await expect(admin).toHaveURL(/\/dashboard$/);
+  await expect(admin).toHaveURL(/\/planner$/);
   await context.close();
 });

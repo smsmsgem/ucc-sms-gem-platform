@@ -6,7 +6,8 @@ async function signIn(page: Page, index: string) {
   await page.getByLabel('Index number').fill(index);
   await page.getByLabel('Password').fill('Fictional classroom only!');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/planner$/);
+  await page.goto('/previous-dashboard');
 }
 
 test('planner directory, private entries, editing and backup', async ({ page, browser }) => {
@@ -40,7 +41,7 @@ test('planner directory, private entries, editing and backup', async ({ page, br
   await page.getByRole('button', { name: 'Restore backup' }).click();
   await expect(page.getByText('Added 1 record.')).toBeVisible();
 
-  await page.goto('/dashboard');
+  await page.goto('/previous-dashboard');
   await expect(page.getByText('Fictional restored task')).toBeVisible();
 
   const isolated = await browser.newPage();

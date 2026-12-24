@@ -10,13 +10,14 @@ async function logIn(page: Page, index: string, invitation?: string) {
   if (invitation) await page.getByLabel('Activation code').fill(invitation);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: invitation ? 'Activate account' : 'Sign in' }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/planner$/);
+  await page.goto('/previous-dashboard');
 }
 
 test('cohort publishing, weekly classes and private scheduling', async ({ page, browser }) => {
   await logIn(page, 'DEMO-ADMIN');
   await page.getByRole('link', { name: 'Admin Console' }).click();
-  await page.getByRole('link', { name: 'Class publishing' }).click();
+  await page.goto('/admin/schedule');
   for (const [kind, title] of [['announcement', 'Class notice'], ['lecture', 'Weekly anatomy'], ['assignment', 'Anatomy worksheet']]) {
     await page.getByLabel('Category').selectOption(kind);
     await page.getByLabel('Title', { exact: true }).fill(title);
@@ -45,7 +46,7 @@ test('cohort publishing, weekly classes and private scheduling', async ({ page, 
   await logIn(student, 'DEMO-STUDENT');
   await expect(student.getByText('Private study appointment')).toBeVisible();
   await student.goto('/admin/schedule');
-  await expect(student).toHaveURL(/\/dashboard$/);
+  await expect(student).toHaveURL(/\/planner$/);
 
   const other = await browser.newPage();
   await logIn(other, 'DEMO-OTHER');

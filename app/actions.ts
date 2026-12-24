@@ -64,7 +64,7 @@ export async function addTask(_: FormState, data: FormData): Promise<FormState> 
   const title = z.string().trim().min(1).max(160).safeParse(data.get('title'));
   if (!title.success) return { error: 'Enter a task between 1 and 160 characters.' };
   await query('INSERT INTO tasks (owner_id, title) VALUES ($1, $2)', [account.id, title.data]);
-  revalidatePath('/dashboard');
+  revalidatePath('/previous-dashboard');
   return {};
 }
 
@@ -75,7 +75,7 @@ export async function updateTask(data: FormData) {
   if (!id.success || !completed.success) return;
   await query('UPDATE tasks SET completed = $1 WHERE id = $2 AND owner_id = $3',
     [completed.data === 'true', id.data, account.id]);
-  revalidatePath('/dashboard');
+  revalidatePath('/previous-dashboard');
 }
 
 export async function approveStudent(_: FormState, data: FormData): Promise<FormState> {

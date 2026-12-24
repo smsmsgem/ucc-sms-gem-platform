@@ -106,7 +106,7 @@ export async function restoreBackup(_: BackupState, form: FormData): Promise<Bac
     [account.id, JSON.stringify(result.data.entries), JSON.stringify(result.data.tasks)]
   );
   revalidatePath('/workspace', 'layout');
-  revalidatePath('/dashboard');
+  revalidatePath('/previous-dashboard');
   return { added: count.added };
 }
 
@@ -133,7 +133,7 @@ export async function updateProfile(_: EntryState, form: FormData): Promise<Entr
   const length = phone.replace(/\D/g,'').length;
   if (phone && (length<7 || length>15)) return { error:'Enter a phone number with 7 to 15 digits.' };
   await query('UPDATE accounts SET display_name=$2,phone_number=$3 WHERE id=$1',[account.id,name,phone || null]);
-  revalidatePath('/dashboard');
+  revalidatePath('/previous-dashboard');
   revalidatePath('/workspace/settings');
   return { saved:true };
 }

@@ -6,7 +6,8 @@ async function signIn(page: Page, index:string) {
   await page.getByLabel('Index number').fill(index);
   await page.getByLabel('Password').fill('Fictional classroom only!');
   await page.getByRole('button',{name:'Sign in'}).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/planner$/);
+  await page.goto('/previous-dashboard');
 }
 
 test('private assignment completion, resits, attendance and recurring payments', async ({ page,browser }) => {

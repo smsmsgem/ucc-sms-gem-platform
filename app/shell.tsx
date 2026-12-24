@@ -16,7 +16,7 @@ export function AccessShell({ children }: { children: React.ReactNode }) {
 
 function WorkspaceLinks({ consolePage, workspacePage, showConsole }: { consolePage: boolean; workspacePage: boolean; showConsole: boolean }) {
   return <>
-    <Link aria-current={consolePage || workspacePage ? undefined : 'page'} href="/dashboard"><LayoutDashboard aria-hidden size={19} />Home</Link>
+    <Link aria-current={consolePage || workspacePage ? undefined : 'page'} href="/planner"><LayoutDashboard aria-hidden size={19} />Home</Link>
     <Link href="/workspace" aria-current={workspacePage ? 'page' : undefined}><LibraryBig aria-hidden size={19} />Workspace</Link>
     {showConsole && <Link aria-current={consolePage ? 'page' : undefined} href="/admin/roster">
       <ShieldCheck aria-hidden size={19} />Admin Console

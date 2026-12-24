@@ -6,7 +6,8 @@ test('legacy backup previews private records and the install shell keeps private
   await page.getByLabel('Index number').fill('DEMO-PEER');
   await page.getByLabel('Password').fill('Fictional classroom only!');
   await page.getByRole('button',{name:'Sign in'}).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/planner$/);
+  await page.goto('/previous-dashboard');
   await page.goto('/workspace/backup');
 
   const data = {
@@ -37,7 +38,7 @@ test('legacy backup previews private records and the install shell keeps private
   expect(paths).toContain('/saint-alice-offline.html');
   expect(paths.some(path => path.startsWith('/workspace'))).toBe(false);
   await context.setOffline(true);
-  await page.goto('/dashboard');
+  await page.goto('/previous-dashboard');
   await expect(page.getByRole('heading',{name:'Saint Alice is offline'})).toBeVisible();
   await expect(page.getByText('Fictional legacy task')).toHaveCount(0);
 });
