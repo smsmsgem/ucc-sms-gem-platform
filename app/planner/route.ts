@@ -8,11 +8,13 @@ export async function GET() {
   const html = await plannerHtml({
     namespace: digest(account.id), name: account.display_name, admin: canAccessAdmin(account.role),
   }, nonce);
+  const isPreviewSandbox = !process.env.VERCEL && !process.env.DATABASE_URL;
   return new Response(html, { headers: {
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': 'private, no-store',
     'Content-Security-Policy': [
-      "default-src 'none'", "frame-ancestors 'none'", "object-src 'none'", "base-uri 'none'",
+      "default-src 'none'", "object-src 'none'", "base-uri 'none'",
+      ...(isPreviewSandbox ? [] : ["frame-ancestors 'none'"]),
       "form-action 'self'", `script-src 'nonce-${nonce}' https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/`,
       "style-src 'unsafe-inline' https://fonts.googleapis.com", "font-src https://fonts.gstatic.com",
       "img-src 'self' https: data: blob:", "connect-src 'self' https://cdnjs.cloudflare.com",

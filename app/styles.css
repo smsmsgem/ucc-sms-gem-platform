@@ -120,6 +120,7 @@ textarea { resize: vertical; }
 .access-panel label { color: #684e60; font-size: .9rem; }
 .access-panel input, .access-panel select { border-color: #d8c4d0; border-radius: .7rem; min-height: 48px; }
 .access-panel button { background: #a53f79; width: 100%; min-height: 48px; border-radius: .7rem; }
+.access-panel button.secondary { background: #f7e5ee; color: #8e3768; }
 .access-panel a { color: #8e3768; font-size: .9rem; min-height: 34px; }
 .access-panel :focus-visible { outline-color: #a53f79; }
 .admin .sidebar { background: #fff8fb; color: #68455d; border-color: #ecdce5; }

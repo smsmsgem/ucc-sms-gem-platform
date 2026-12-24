@@ -26,5 +26,5 @@ export function displayIndex(canonical: string) {
 }
 
 export function registrationOpen() {
-  return process.env.REGISTRATION_OPEN === '1';
+  return process.env.REGISTRATION_OPEN !== '0';
 }

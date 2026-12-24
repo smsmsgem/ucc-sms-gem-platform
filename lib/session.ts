@@ -53,11 +53,31 @@ export async function requireRole(role: 'student' | 'admin') {
   return account;
 }
 
+async function isSecureRequest() {
+  if (process.env.VERCEL === '1') return true;
+  const headerStore = await headers();
+  const proto = headerStore.get('x-forwarded-proto')?.split(',')[0]?.trim();
+  const origin = headerStore.get('origin');
+  return proto === 'https' || Boolean(origin?.startsWith('https://'));
+}
+
+function sessionCookieOptions(secure: boolean) {
+  const crossSitePreview = secure && !process.env.VERCEL && !process.env.DATABASE_URL;
+  return {
+    httpOnly: true,
+    secure,
+    sameSite: (crossSitePreview ? 'none' : 'lax') as 'none' | 'lax',
+    partitioned: crossSitePreview ? true : undefined,
+    path: '/',
+  };
+}
+
 export async function endSession() {
   const jar = await cookies();
   const token = jar.get(cookieName)?.value;
   if (token) await query('DELETE FROM sessions WHERE token_hash = $1', [digest(token)]);
-  jar.delete(cookieName);
+  const secure = await isSecureRequest();
+  jar.set(cookieName, '', { ...sessionCookieOptions(secure), maxAge: 0 });
 }
 
 export async function startSession(id: string, account: Pick<Account, 'role' | 'approval_status'>) {
@@ -67,10 +87,8 @@ export async function startSession(id: string, account: Pick<Account, 'role' | '
     "INSERT INTO sessions VALUES ($1, $2, now() + ($3 * interval '1 second'))",
     [digest(token), id, ttl]
   );
-  const secure = process.env.VERCEL === '1' || (await headers()).get('x-forwarded-proto') === 'https';
-  (await cookies()).set(cookieName, token, {
-    httpOnly: true, secure, sameSite: 'lax', path: '/', maxAge: ttl,
-  });
+  const secure = await isSecureRequest();
+  (await cookies()).set(cookieName, token, { ...sessionCookieOptions(secure), maxAge: ttl });
   redirect(accountHome(account));
 }
 

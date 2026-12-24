@@ -30,6 +30,17 @@ export async function login(_: FormState, data: FormData): Promise<FormState> {
   return {};
 }
 
+export async function demoLogin(data: FormData) {
+  if (process.env.VERCEL || process.env.DATABASE_URL) return;
+  const target = data.get('role') === 'admin' ? 'DEMO-ADMIN' : 'DEMO-PBL';
+  const [account] = await query<{ id: string; role: Role; approval_status: 'approved' | 'pending' }>(
+    `SELECT id, role, approval_status FROM accounts WHERE index_number = $1 AND NOT suspended`,
+    [target]
+  );
+  if (!account) return;
+  await startSession(account.id, account);
+}
+
 export async function activate(_: FormState, data: FormData): Promise<FormState> {
   const index = normalizeIndex(data.get('index'));
   const phrase = password.safeParse(data.get('password'));

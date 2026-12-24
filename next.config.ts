@@ -1,9 +1,21 @@
 import type { NextConfig } from 'next';
 
+const isPreviewSandbox = !process.env.VERCEL && !process.env.DATABASE_URL;
+const baseCsp = isPreviewSandbox
+  ? "object-src 'none'; base-uri 'self'; form-action 'self'"
+  : "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'";
+
 const config: NextConfig = {
-  experimental: { serverActions: { bodySizeLimit: '4mb' } },
+  ...(process.env.VERCEL ? {} : { output: 'standalone' }),
+  experimental: {
+    serverActions: {
+      bodySizeLimit: '4mb',
+      allowedOrigins: ['*.run.app', 'localhost:3000', '127.0.0.1:3000'],
+    },
+  },
   serverExternalPackages: ['@electric-sql/pglite', '@node-rs/argon2', 'pg'],
   outputFileTracingIncludes: {
+    '/*': ['./db/*.sql'],
     '/planner': ['./reference/original/index.html', './lib/planner-polish.css', './lib/planner-home.css', './lib/planner-home.js', './lib/planner-theme.js', './lib/planner-checkin.js'],
     '/planner/*': ['./reference/original/*.png', './reference/original/icon.svg', './reference/original/manifest.webmanifest'],
   },
@@ -16,7 +28,7 @@ const config: NextConfig = {
       ],
     }, {
       source: '/((?!planner(?:/|$)).*)',
-      headers: [{ key: 'Content-Security-Policy', value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'" }],
+      headers: [{ key: 'Content-Security-Policy', value: baseCsp }],
     }];
   },
 };
