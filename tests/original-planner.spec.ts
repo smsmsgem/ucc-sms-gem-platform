@@ -215,8 +215,12 @@ test('photograph cards expose clear bottom actions and the headers align', async
     const cards = page.locator('.photo-card');
     await expect(cards).toHaveCount(3);
     for (const card of await cards.all()) {
-      const overlay = await card.evaluate(el => getComputedStyle(el, '::before').content);
-      expect(overlay).toBe('none');
+      const overlay = await card.evaluate(el => getComputedStyle(el, '::before').backgroundImage);
+      expect(overlay).toContain('linear-gradient');
+      await expect(card.locator('h2')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(card.locator('.photo-card-details')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(card.locator('h2')).toHaveCSS('border-radius', '0px');
+      await expect(card.locator('.photo-card-action')).toHaveCSS('border-radius', '999px');
       await expect(card.locator('.home-photo')).toHaveCSS('opacity', '1');
       await expect(card.locator('.home-photo')).toHaveCSS('filter', 'none');
       await expect(card.locator('.surface-head')).toHaveCount(0);
@@ -229,6 +233,23 @@ test('photograph cards expose clear bottom actions and the headers align', async
     await expect(page.getByRole('button', { name: 'Add a task', exact: true })).toHaveCount(0);
     await expect(page.locator('.home-pbl').getByRole('button', { name: 'View all', exact: true })).toHaveCount(0);
     await expect(page.locator('.home-pbl').getByRole('button', { name: 'Open PBL', exact: true })).toBeVisible();
+    for (const palette of ['Blue', 'Teal', 'Lavender', 'Midnight', 'Deep teal', 'Charcoal']) {
+      await page.getByRole('button', { name: 'Choose theme' }).click();
+      await page.getByRole('radio', { name: palette, exact: true }).check();
+      await page.getByRole('button', { name: 'Close themes' }).click();
+      const colours = await page.locator('html').evaluate(el => {
+        const style = getComputedStyle(el);
+        const rgb = (name: string) => 'rgb(' + style.getPropertyValue(name).trim().match(/\w\w/g)!.map(pair => parseInt(pair, 16)).join(', ') + ')';
+        return { text: rgb('--app-text'), accent: rgb('--app-accent'), soft: rgb('--app-soft') };
+      });
+      for (const card of await cards.all()) {
+        await expect(card.locator('h2')).toHaveCSS('color', colours.text);
+        await expect(card.locator('.photo-card-action')).toHaveCSS('color', colours.accent);
+        await expect(card.locator('.photo-card-action')).toHaveCSS('background-color', colours.soft);
+      }
+      if (width === 390 && palette === 'Teal') await page.screenshot({ path: '/tmp/mms-cards-light-gradient.png', fullPage: true });
+      if (width === 390 && palette === 'Midnight') await page.screenshot({ path: '/tmp/mms-cards-dark-gradient.png', fullPage: true });
+    }
   }
   await page.screenshot({ path: '/tmp/mms-photo-cards-mobile.png', fullPage: true });
   await page.locator('.home-grid .photo-card').first().getByRole('button', { name: 'View all', exact: true }).click();
