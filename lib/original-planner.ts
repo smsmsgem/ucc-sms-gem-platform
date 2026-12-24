@@ -111,7 +111,7 @@ export async function plannerHtml(account: { namespace: string; name: string; ad
     .boot-sub{height:15px;width:210px;max-width:72%;margin-top:8px;border-radius:8px;background:#ffffff2b}
     .boot-search{flex:1;height:42px;max-width:460px;border-radius:999px;background:#ffffff30}
     .boot-inspiration{display:flex;flex-direction:column;justify-content:space-between;min-height:286px;padding:22px 28px 26px;border-radius:26px;margin-bottom:18px;background:var(--app-soft,#faeaf2);border:1px solid var(--app-line,#efd9e4);overflow:hidden}
-    .boot-insp-pill{height:27px;width:136px;border-radius:999px;background:var(--app-surface,#fff)}
+    .boot-insp-pill{height:25px;width:146px;border-radius:999px;background:var(--app-accent,#c83e7b)}
     .boot-insp-copy{display:flex;flex-direction:column;gap:10px;max-width:440px}
     .boot-insp-title{height:28px;width:230px;max-width:85%;border-radius:8px;background:var(--app-surface,#fff)}
     .boot-insp-line{height:14px;width:300px;max-width:95%;border-radius:6px;background:var(--app-surface,#fff);opacity:.85}
