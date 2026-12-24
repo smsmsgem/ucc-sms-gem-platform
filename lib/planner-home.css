@@ -1,0 +1,78 @@
+:root { --accent:#3561db; --pink:#edf2ff; --ink:#1d2942; --muted:#69758b; --line:#e6ebf3; }
+body { font-family: 'DM Sans',system-ui,sans-serif; letter-spacing:0; }
+.crumb,.top-right .avatar,.mobile-dock { display:none!important; }
+.topbar { background:transparent!important; border:0!important; box-shadow:none!important; height:80px; padding:18px 32px; }
+.topbar .icon-btn { width:44px;height:44px;border-radius:50%;background:#fff;color:#3156a5;border:1px solid #e3eafa;display:grid;place-items:center;box-shadow:0 3px 12px #254a9710; }
+.top-right { gap:12px; }
+.main,body { background:#f4f7fc; }
+.content { max-width:1280px;margin:auto;padding:8px 32px 48px; }
+.sidebar { background:#fff!important;border-right:1px solid #e6ebf3; }
+.sidebar .brand { display:flex;align-items:center;justify-content:space-between;color:#223b6b;padding:8px 8px 24px; }
+.sidebar .brand b { font-size:19px;line-height:1.35;font-weight:700;letter-spacing:-.5px; }
+.sidebar .nav { display:flex;flex-direction:column;gap:4px; }
+.sidebar .nav button,.sidebar .nav a { border-radius:12px;font-size:13px!important;font-weight:500; padding:11px 12px;gap:12px; }
+.sidebar .nav button.active,.sidebar .nav button:hover { background:#edf2ff!important;color:#315dcc!important;box-shadow:none; }
+.sidebar .nav button span { display:flex;align-items:center;opacity:.65; }
+.sidebar .legacy-account { order:3;margin-top:20px!important;padding-top:16px;border-top:1px solid var(--line); }
+.side-foot { font-size:10px;opacity:.65; }
+.drawer-close { display:none; }
+:focus-visible {outline:3px solid #6184ef;outline-offset:3px;}
+.home-hero { background:linear-gradient(120deg,#315cd7 0%,#668ae9 70%,#a6bff6 100%);border-radius:30px;padding:36px 40px;color:#fff;position:relative;margin-bottom:26px; }
+.home-hero h1 { font-size:clamp(32px,4vw,46px);font-weight:500;letter-spacing:-1.5px;margin:12px 0 8px;line-height:1.15; }
+.home-hero > p {color:#eef3ff;margin:0;font-size:16px;}
+.home-hero .home-date {font-size:12px;letter-spacing:.03em;color:#e0eaff;}
+.home-search {display:flex;align-items:center;gap:12px;background:#fff;border-radius:18px;padding:4px 18px;margin-top:28px;color:#71809a;max-width:640px;}
+.home-search input {width:100%;border:0!important;box-shadow:none!important;background:transparent!important;color:#24324d!important;outline:none;padding:12px 0;min-height:48px;}
+.home-search-results:empty {display:none;}
+.home-search-results {max-width:640px;background:var(--surface-bg,#fff);color:var(--ink);border-radius:16px;margin-top:8px;padding:8px;}
+.home-search-results button {display:flex;justify-content:space-between;width:100%;padding:12px;border:0;background:transparent;color:inherit;text-align:left;}
+.home-search-results p {padding:8px;font-size:14px;}
+.home-grid {display:grid;grid-template-columns:1fr 1fr;gap:22px;}
+.home-overview .surface,.home-word .medical-word-card {border:1px solid var(--line);background:var(--surface-bg,#fff);border-radius:24px;box-shadow:0 8px 28px #26477e05;padding:24px;margin:0;}
+.home-overview .surface-head {display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;gap:12px;}
+.home-overview h2,.home-overview .surface-head h3 {font-size:18px;font-weight:650;letter-spacing:-.35px;margin:0;}
+.home-overview .link-btn {color:#4164b5;font-size:12px;font-weight:600;padding:4px 0;}
+.home-row {display:flex;align-items:center;gap:14px;width:100%;background:transparent;border:0;border-top:1px solid var(--line);color:var(--ink);padding:17px 0;text-align:left;}
+.home-row > span:nth-last-child(2) {flex:1;min-width:0;}
+.home-row b {font-size:14px;font-weight:600;display:block;line-height:1.5;}
+.home-row small {display:block;color:var(--muted);margin-top:4px;font-size:12px;}
+.home-time {background:#edf2ff;color:#3b60b6;border-radius:12px;padding:10px;font-size:12px;font-weight:600;min-width:68px;text-align:center;}
+.home-task-dot {width:10px;height:10px;border:2px solid #7c9ae6;border-radius:50%;flex-shrink:0;}
+.home-empty {color:var(--muted);font-size:14px;line-height:1.6;padding:18px 0 24px;margin:0;}
+.home-pbl,.home-word,.home-grid + .home-pbl + .home-card {margin-top:22px;}
+.home-pbl .mini-kicker,.home-pbl .surface-head p {display:none;}
+.home-pbl .surface + .surface {margin-top:20px;}
+.home-pbl .empty-state {background:#f6f8fd;border-radius:14px;color:#69758b;}
+.home-overview .button.primary {background:#3561db;color:white;border:0;box-shadow:none;}
+.home-overview .button.ghost {background:#f0f4fd;color:#3659a5;border:0;border-radius:12px;font-size:13px;}
+.home-shortcuts {display:grid;grid-template-columns:repeat(4,1fr);gap:14px;}
+.home-shortcuts button {background:#f6f8fd;border:1px solid var(--line);border-radius:16px;padding:20px;text-align:left;position:relative;color:var(--ink);}
+.home-shortcuts svg {color:#4e74d3;margin-bottom:16px;}
+.home-shortcuts b,.home-shortcuts small {display:block;}
+.home-shortcuts b {font-size:14px;font-weight:600;}
+.home-shortcuts small {font-size:12px;color:var(--muted);margin-top:6px;}
+.home-shortcuts button > span {position:absolute;right:16px;top:20px;color:#8497be;}
+.home-word .medical-word-card {background:#edf3ff;}
+.home-word .medical-word-card h3 {font-size:26px;color:var(--ink);margin:16px 0 8px;}
+.home-word .medical-word-clinical {background:transparent;border-top:1px solid #d8e2f5;padding-top:16px;}
+.home-word .medical-word-top .mini-kicker {color:#536eac;font-size:11px;}
+@media(min-width:1025px){.topbar .menu-btn{display:none!important;}}
+@media(max-width:1024px){.mobile-dock{display:none!important;}.content{padding:8px 20px 32px;}.topbar{padding:16px 20px;}.drawer-close{display:grid;place-items:center;}.sidebar{z-index:30;}.drawer-backdrop.show{z-index:25;}.home-shortcuts{grid-template-columns:repeat(2,1fr);}}
+@media(max-width:600px){.home-grid{grid-template-columns:1fr;gap:18px;}.content{padding:0 16px 32px;}.topbar{padding:16px;}.home-hero{border-radius:24px;padding:28px 24px;margin-bottom:20px;}.home-hero h1{font-size:36px;}.home-hero > p{font-size:14px;}.home-search{padding:3px 14px;margin-top:24px;border-radius:16px;}.home-search input{font-size:14px!important;}.home-overview .surface,.home-word .medical-word-card{padding:20px!important;border-radius:22px;}.home-overview .surface-head{flex-wrap:nowrap!important;}.home-overview .surface-head > div{flex-basis:auto!important;}.home-shortcuts{gap:10px;}.home-shortcuts button{padding:16px;}.home-pbl .pbl-research-summary{flex-wrap:wrap;}.home-word .medical-word-date{font-size:11px;}.home-word .medical-word-clinical{display:grid;gap:6px;}}
+html[data-theme="dark"] .home-shortcuts button,html[data-theme="dark"] .home-time,html[data-theme="dark"] .home-pbl .empty-state {background:#252e43!important;color:#dbe5ff!important;}
+html[data-theme="dark"] .home-word .medical-word-card {background:#202b43!important;color:#dbe5ff!important;}
+html[data-theme="dark"] .home-word h3 {color:#edf2ff!important;}
+html[data-theme="dark"] .home-word p,html[data-theme="dark"] .home-word span {color:#bdccec!important;}
+.home-role {display:flex;align-items:center;justify-content:space-between;gap:16px;background:#f1f5ff;border-radius:16px;padding:18px;margin-top:12px;}
+.home-role small,.home-role b {display:block;}
+.home-role small {font-size:12px;color:var(--muted);margin-bottom:5px;}
+.home-role b {font-size:16px;}
+html[data-theme="dark"] .home-role {background:#252e43;}
+.sidebar .nav button[data-page="cases"],.sidebar .nav button[data-page="visualboard"],.sidebar .nav button[data-page="settings"] {margin-top:14px;}
+@media(max-width:600px){.home-role{flex-wrap:wrap;}.home-role .button{width:100%;}}
+html[data-theme="light"] {--ink:#1d2942;--muted:#65738b;--accent:#3561db;--pink:#edf2ff;--line:#e6ebf3;}
+html[data-theme="light"] .home-overview :is(h2,.surface-head h3),html[data-theme="light"] .sidebar .brand b {color:#243554!important;}
+html[data-theme="light"] .sidebar .nav button {color:#53627b;}
+.sidebar .nav button span {color:#6c85b4!important;}
+.home-word .medical-word-clinical {display:flex;gap:10px;align-items:baseline;}
+@media(max-width:600px){.home-word .medical-word-clinical{display:grid;}}
