@@ -191,3 +191,31 @@ html[data-palette] .sidebar .nav button span {color:inherit!important;}
 .sidebar .nav:not(.legacy-account) {flex:0 0 auto!important;min-height:auto;overflow:visible;}
 .sidebar .legacy-account {flex:0 0 auto!important;}
 .sidebar .nav [data-page] {scroll-margin-top:76px;}
+/* Compact first-login overview, using the same palette as the homepage. */
+html[data-palette] #dailyBriefing.compact-checkin {width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:0;border:1px solid var(--app-line);border-radius:24px;background:var(--app-surface)!important;color:var(--app-text)!important;overflow:auto;box-shadow:0 20px 70px #07142440;}
+.compact-checkin::backdrop {background:#07142488;backdrop-filter:blur(3px);}
+.checkin-inner {padding:24px;text-align:left;}
+.checkin-header {display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px;}
+.checkin-header h2 {font-size:22px;line-height:1.3;font-weight:650;letter-spacing:-.5px;margin:0;}
+.checkin-header .icon-btn {display:grid;place-items:center;width:36px;height:36px;min-height:36px;border:0;border-radius:50%;font-size:24px;flex-shrink:0;}
+.checkin-facts {margin:0;display:grid;gap:0;border:1px solid var(--app-line);border-radius:16px;overflow:hidden;}
+.checkin-facts > div {padding:14px 16px;}
+.checkin-facts > div + div {border-top:1px solid var(--app-line);}
+.checkin-facts dt {font-size:11px;font-weight:600;color:var(--app-muted);margin-bottom:5px;}
+.checkin-facts dd {margin:0;}
+.checkin-facts strong {display:block;font-size:14px;font-weight:600;line-height:1.45;overflow-wrap:anywhere;}
+.checkin-facts dd span {display:block;font-size:12px;line-height:1.5;color:var(--app-muted);margin-top:4px;}
+.checkin-tasks {margin:20px 0;}
+.checkin-task-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.checkin-task-heading h3 {font-size:14px;font-weight:600;margin:0;}
+.checkin-task-heading .link-btn {font-size:12px;min-height:32px;padding:4px 0;}
+.checkin-tasks ul {list-style:none;padding:0;margin:8px 0 0;}
+.checkin-tasks li {display:flex;align-items:baseline;gap:12px;padding:9px 0;border-bottom:1px solid var(--app-line);font-size:13px;line-height:1.5;}
+.checkin-tasks li:last-child {border-bottom:0;}
+.checkin-tasks li > span {flex:1;min-width:0;overflow-wrap:anywhere;}
+.checkin-tasks li small {color:var(--app-muted);font-size:11px;flex-shrink:0;}
+.checkin-tasks p {color:var(--app-muted);font-size:13px;margin:10px 0 0;line-height:1.5;}
+.checkin-actions {display:grid;gap:8px;}
+.checkin-actions > div {display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.checkin-actions .button {margin:0;width:100%;border:0;border-radius:12px;min-height:42px;padding:10px 14px;font-size:13px;line-height:1.4;font-weight:600;}
+@media(max-width:420px){.checkin-inner{padding:20px;}.checkin-header{margin-bottom:16px;}.checkin-header h2{font-size:21px;}.checkin-tasks{margin:16px 0;}}
