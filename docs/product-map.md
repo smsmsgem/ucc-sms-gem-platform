@@ -71,3 +71,7 @@ The authenticated planner uses a blue and white home overview with a personal gr
 - Desktop collapse persists in private settings. Phones and tablets use a focus-contained drawer with Escape/backdrop dismissal, and a rounded five-button dock. Context tabs scroll within their own area on small screens.
 - Real, locally served Pexels photography decorates agenda, priorities, PBL and workspace shortcuts. Source/photographer/license records are in `public/images/home/CREDITS.md`. The word card uses a solid palette colour with the pronunciation beside the term, followed by its definition and relevance.
 - No database changes. Revert this refinement commit to restore the earlier layout; existing records remain intact.
+
+### Compact daily check-in
+
+The first-login check-in now uses the active palette and a compact 440px dialog. It shows the next PBL meeting and role, plus the first three pending research tasks, personal to-dos and assignments ordered by due date. Completed work is excluded. The greeting, decorative symbols, introductory paragraph, role advice and footer explanation are removed. Open briefing remains the primary action, with Hear briefing and Later underneath. View tasks opens the task section. Existing briefing/listening actions remain in use; no new audio generation or database changes are introduced. Revert this change to restore the previous check-in.
