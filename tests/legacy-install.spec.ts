@@ -42,5 +42,5 @@ test('legacy backup previews private records and the install shell keeps private
   await expect(page.getByRole('heading',{name:'Connection interrupted'})).toBeVisible();
   await expect(page.getByText('Fictional legacy task')).toHaveCount(0);
   await context.setOffline(false);
-  await expect(page.locator('#navTitle')).toHaveText('Dashboard', { timeout: 15_000 });
+  await expect(page.getByRole('heading', {name:'Welcome, Demo PBL Peer'})).toBeVisible({ timeout: 15_000 });
 });
