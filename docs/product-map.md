@@ -58,3 +58,7 @@ Deploy additive migration `008_academic_progress.sql` before this release.
 Backup and restore recognizes the original planner’s `ucc-sms-backup` version 2 envelope. A local preview lists supported personal records and skipped content before any write. The user confirms ownership, and imported text or links go to the current account’s personal planner. Profile details, settings, and embedded files are excluded. Re-upload needed files into a course library where appropriate.
 
 The installable Saint Alice shell caches only its offline help page, icons, and versioned scripts, styles, and fonts. Authenticated pages, uploads, file downloads, and private data require a live connection.
+
+### Home and navigation design
+
+The authenticated planner uses a blue and white home overview with a personal greeting, page search, today's agenda, outstanding work, PBL meeting/role reminders, workspace shortcuts and the medical word of the day. The shared header contains theme and notification controls; the mobile menu opens the sidebar instead of using the bottom dock. Breadcrumbs are hidden across planner pages. `lib/planner-home.js` and `lib/planner-home.css` provide this layer without changing the reference archive or private storage. Search currently finds workspace pages; reminders show today's activities and overdue personal tasks. Browser reminder permission remains opt-in. Rollback: revert the home design commit; no database changes or migrations are involved.

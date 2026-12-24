@@ -6,6 +6,8 @@ export const archiveDirectory = join(process.cwd(), 'reference', 'original');
 const workerRegistration = '<script>if("serviceWorker" in navigator && location.protocol!=="file:"){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}</script>';
 const navigationMarker = '<div class="side-label">YOUR WORKSPACE</div>';
 const polish = readFile(join(process.cwd(), 'lib', 'planner-polish.css'), 'utf8');
+const homeScript = readFile(join(process.cwd(), 'lib', 'planner-home.js'), 'utf8');
+const homeStyle = readFile(join(process.cwd(), 'lib', 'planner-home.css'), 'utf8');
 const source = readFile(join(archiveDirectory, 'index.html'), 'utf8');
 
 function scriptValue(value: unknown) {
@@ -50,6 +52,7 @@ export async function plannerHtml(account: { namespace: string; name: string; ad
   </script>`;
   return original
     .replace(workerRegistration, '')
+    .replace('</body></html>\\n<style>', '</body></html><style>')
     .replace("pageTitle('Your academic command centre','Your personal learning, classes, deadlines and PBL responsibilities — connected.')", "pageTitle('Home','')")
     .replaceAll('<script>', `<script nonce="${nonce}">`)
     .replace(/href="(apple-touch-icon\.png|icon-192\.png|icon-512\.png|manifest\.webmanifest)"/g, 'href="/planner/$1"')
@@ -65,5 +68,6 @@ export async function plannerHtml(account: { namespace: string; name: string; ad
     .replaceAll("db.profile.preferredName='Jess'", "db.profile.preferredName=plannerAccountName.split(' ')[0]")
     .replaceAll("db.profile.aliases=['Jess']", 'db.profile.aliases=[]')
     .replaceAll('window.pdfjsLib.getDocument({', 'window.pdfjsLib.getDocument({isEvalSupported:false,')
+    .concat(`<style>${await homeStyle}</style><script nonce="${nonce}">${await homeScript}</script>`)
     .replace(' onerror="this.style.display=\'none\';this.parentElement.classList.add(\'cover-fallback\')"', '');
 }

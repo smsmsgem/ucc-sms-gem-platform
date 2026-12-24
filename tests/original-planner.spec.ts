@@ -8,6 +8,7 @@ async function signIn(page: Page, index: string) {
   await expect(page).toHaveURL(/\/planner$/);
   await expect(page.locator('#navTitle')).toHaveText('Dashboard');
   await dismissIntro(page);
+  await expect(page.locator('.home-hero h1')).toContainText('Hi,');
 }
 
 async function dismissIntro(page: Page) {
@@ -19,8 +20,8 @@ async function dismissIntro(page: Page) {
 }
 
 async function notebook(page: Page) {
-  const nav = await page.locator('.mobile-dock').isVisible() ? '.mobile-dock' : '#sidebar';
-  await page.locator(nav + ' button[data-page="notebook"]').click();
+  if (await page.locator('#menuBtn').isVisible()) await page.locator('#menuBtn').click();
+  await page.locator('#sidebar button[data-page="notebook"]').click();
   await expect(page.locator('#navTitle')).toHaveText('Class Notebook');
 }
 
@@ -51,16 +52,34 @@ test('the signed-in ZIP planner runs and keeps notes private on the same browser
   await expect(page.getByRole('heading', { name: 'Fictional ZIP planner lecture' })).toHaveCount(0);
 });
 
-test('the ZIP planner keeps its mobile dock and original timetable and PBL tools', async ({ browser }) => {
+test('the redesigned mobile home supports navigation, search, theme and notifications', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   try {
     const page = await context.newPage();
     await signIn(page, 'DEMO-OTHER');
-    await expect(page.locator('.mobile-dock')).toBeVisible();
+    await page.evaluate(`db.tasks.push({id:'home-test-task',title:'Review fictional anatomy notes',due:isoToday(),done:false}); db.events.push({id:'home-test-meeting',title:'Fictional PBL discussion',date:isoToday(),time:'10:00',type:'PBL'}); render();`);
+    await expect(page.locator('.home-grid')).toContainText('Review fictional anatomy notes');
+    await expect(page.locator('.home-pbl')).toContainText('Fictional PBL discussion');
+    await page.locator('.home-pbl button[data-role]').click();
+    await expect(page.locator('#modal')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.mobile-dock')).toBeHidden();
+    await expect(page.locator('.crumb')).toBeHidden();
+    await expect(page.locator('.home-hero h1')).toContainText('Hi,');
+    await page.getByRole('button', { name: 'Toggle dark theme' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.getByRole('button', { name: 'Notifications', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Notifications', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Close notifications' }).click();
+    await page.getByRole('searchbox').fill('notebook');
+    await page.locator('#homeSearchResults button').click();
+    await expect(page.locator('#navTitle')).toHaveText('Class Notebook');
     await notebook(page);
-    await page.locator('.mobile-dock button[data-page="academics"]').click();
+    await page.locator('#menuBtn').click();
+    await page.locator('#sidebar button[data-page="academics"]').click();
     await expect(page.locator('#navTitle')).toContainText(/timetable/i);
-    await page.locator('.mobile-dock button[data-page="academicworld"]').click();
+    await page.locator('#menuBtn').click();
+    await page.locator('#sidebar button[data-page="academicworld"]').click();
     await page.locator('#view button[data-page="pbl"]').click();
     await expect(page.locator('#navTitle')).toContainText(/PBL/i);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
