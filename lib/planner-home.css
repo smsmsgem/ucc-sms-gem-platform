@@ -185,7 +185,9 @@ html[data-palette] .home-word :is(h3,p,span,b,.mini-kicker) {color:#fff!importan
 }
 
 html[data-palette] .sidebar .nav button span {color:inherit!important;}
-/* Keep the brand/close control and account actions visible while tools scroll. */
-.sidebar {overflow:hidden!important;}
-.sidebar .nav:not(.legacy-account) {flex:1 1 auto!important;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;}
+/* Keep the close control available without taking space from the main tools. */
+.sidebar {overflow-y:auto!important;overflow-x:hidden!important;scrollbar-width:thin;}
+.sidebar .brand {position:sticky;top:-24px;z-index:2;background:var(--app-surface);}
+.sidebar .nav:not(.legacy-account) {flex:0 0 auto!important;min-height:auto;overflow:visible;}
 .sidebar .legacy-account {flex:0 0 auto!important;}
+.sidebar .nav [data-page] {scroll-margin-top:76px;}
