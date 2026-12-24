@@ -20,7 +20,7 @@ async function dismissIntro(page: Page) {
 }
 
 async function notebook(page: Page) {
-  if (await page.locator('#menuBtn').isVisible()) await page.locator('#menuBtn').click();
+  if (await page.locator('#menuBtn').getAttribute('aria-expanded') === 'false') await page.locator('#menuBtn').click();
   await page.locator('#sidebar button[data-page="notebook"]').click();
   await expect(page.locator('#navTitle')).toHaveText('Class Notebook');
 }
@@ -31,7 +31,7 @@ test('the signed-in ZIP planner runs and keeps notes private on the same browser
   await signIn(page, 'DEMO-OTHER');
   expect((await page.request.get('/planner/icon-192.png')).ok()).toBeTruthy();
   expect((await page.request.get('/planner/sw.js')).status()).toBe(404);
-  await expect(page.getByText('Developed by Josephine Jessica Ackah', { exact: true })).toBeVisible();
+  await expect(page.locator('#sidebar .side-foot')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Admin Console' })).toHaveCount(0);
   await notebook(page);
   await page.locator('#noteTitle').fill('Fictional ZIP planner lecture');
@@ -43,7 +43,7 @@ test('the signed-in ZIP planner runs and keeps notes private on the same browser
   await notebook(page);
   await expect(page.getByRole('heading', { name: 'Fictional ZIP planner lecture' })).toBeVisible();
 
-  if (await page.locator('#menuBtn').isVisible()) await page.locator('#menuBtn').click();
+  if (await page.locator('#menuBtn').getAttribute('aria-expanded') === 'false') await page.locator('#menuBtn').click();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login$/);
   await signIn(page, 'DEMO-ADMIN');
@@ -63,10 +63,13 @@ test('the redesigned mobile home supports navigation, search, theme and notifica
     await page.locator('.home-pbl button[data-role]').click();
     await expect(page.locator('#modal')).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.locator('.mobile-dock')).toBeHidden();
+    await expect(page.locator('.mobile-dock')).toBeVisible();
+    await expect(page.locator('.mobile-dock button')).toHaveCount(5);
     await expect(page.locator('.crumb')).toBeHidden();
     await expect(page.locator('.home-hero h1')).toContainText('Hi,');
-    await page.getByRole('button', { name: 'Toggle dark theme' }).click();
+    await page.getByRole('button', { name: 'Choose theme' }).click();
+    await page.getByRole('radio', { name: 'Midnight', exact: true }).check();
+    await page.getByRole('button', { name: 'Close themes' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.getByRole('button', { name: 'Notifications', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Notifications', exact: true })).toBeVisible();
@@ -78,12 +81,113 @@ test('the redesigned mobile home supports navigation, search, theme and notifica
     await page.locator('#menuBtn').click();
     await page.locator('#sidebar button[data-page="academics"]').click();
     await expect(page.locator('#navTitle')).toContainText(/timetable/i);
-    await page.locator('#menuBtn').click();
-    await page.locator('#sidebar button[data-page="academicworld"]').click();
-    await page.locator('#view button[data-page="pbl"]').click();
+    await page.locator('.mobile-dock button[data-page="pbl"]').click();
     await expect(page.locator('#navTitle')).toContainText(/PBL/i);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   } finally {
     await context.close();
   }
+});
+
+test('six palettes style real surfaces, preserve edits and survive navigation and reload', async ({ page }) => {
+  await signIn(page, 'DEMO-OTHER');
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const expected = {
+    Blue: ['blue', 'light', 'rgb(244, 247, 252)', 'rgb(255, 255, 255)'],
+    Teal: ['teal', 'light', 'rgb(241, 248, 246)', 'rgb(255, 255, 255)'],
+    Lavender: ['lavender', 'light', 'rgb(247, 245, 252)', 'rgb(255, 255, 255)'],
+    Midnight: ['midnight', 'dark', 'rgb(16, 23, 37)', 'rgb(25, 35, 54)'],
+    'Deep teal': ['forest', 'dark', 'rgb(11, 29, 27)', 'rgb(20, 45, 41)'],
+    Charcoal: ['charcoal', 'dark', 'rgb(25, 26, 32)', 'rgb(36, 38, 45)'],
+  };
+  for (const [name, [palette, mode, background, surface]] of Object.entries(expected)) {
+    await page.getByRole('button', { name: 'Choose theme' }).click();
+    await expect(page.locator('#themeDialog fieldset')).toHaveCount(2);
+    await page.getByRole('radio', { name, exact: true }).check();
+    await page.getByRole('button', { name: 'Close themes' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-palette', palette);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', mode);
+    await expect(page.locator('body')).toHaveCSS('background-color', background);
+    await expect(page.locator('.home-card').first()).toHaveCSS('background-color', surface);
+    await page.locator('#sidebar button[data-page="notebook"]').click();
+    await page.locator('#noteTitle').fill('Unsaved fictional note');
+    await page.getByRole('button', { name: 'Choose theme' }).click();
+    await page.getByRole('radio', { name, exact: true }).check();
+    await page.getByRole('button', { name: 'Close themes' }).click();
+    await expect(page.locator('#noteTitle')).toHaveValue('Unsaved fictional note');
+    await expect(page.locator('#noteTitle')).toHaveCSS('background-color', surface);
+    const contrast = await page.locator('#noteTitle').evaluate(el => {
+      const style = getComputedStyle(el);
+      const luminance = (color: string) => {
+        const values = color.match(/\d+/g)!.slice(0, 3).map(value => {
+          const channel = Number(value) / 255;
+          return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
+        });
+        return values[0] * .2126 + values[1] * .7152 + values[2] * .0722;
+      };
+      const a = luminance(style.color), b = luminance(style.backgroundColor);
+      return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+    });
+    expect(contrast, name + ' input text contrast').toBeGreaterThanOrEqual(4.5);
+    await page.locator('#sidebar button[data-page="dashboard"]').click();
+    await expect(page.locator('body')).toHaveCSS('background-color', background);
+  }
+  await page.reload();
+  await dismissIntro(page);
+  await expect(page.locator('html')).toHaveAttribute('data-palette', 'charcoal');
+  await page.locator('#sidebar button[data-page="settings"]').click();
+  await expect(page.getByLabel('Interface style')).toHaveCount(0);
+  await page.locator('.appearance-settings').getByRole('radio', { name: 'Teal', exact: true }).check();
+  await page.locator('#sidebar button[data-page="dashboard"]').click();
+  await expect(page.locator('html')).toHaveAttribute('data-palette', 'teal');
+  await expect(page.locator('.word-pronunciation')).toContainText(/^\(.+\)$/);
+  await expect(page.locator('.medical-word-card h3 .word-pronunciation')).toBeVisible();
+  await expect(page.locator('.medical-word-card')).toHaveCSS('background-image', 'none');
+  for (const image of await page.locator('.home-photo').all()) {
+    await image.scrollIntoViewIfNeeded();
+    await expect.poll(() => image.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('grouped navigation collapses on desktop and opens on tablets; profile remains accessible', async ({ page }) => {
+  await signIn(page, 'DEMO-ADMIN');
+  await expect(page.locator('#sidebar .nav-section')).toHaveCount(3);
+  await expect(page.locator('#sidebar .nav-section button')).toHaveCount(9);
+  await page.getByRole('button', { name: 'Toggle sidebar' }).click();
+  await expect(page.getByRole('button', { name: 'Toggle sidebar' })).toHaveAttribute('aria-expanded', 'false');
+  await expect.poll(() => page.locator('.main').evaluate(el => Math.round(el.getBoundingClientRect().left))).toBe(0);
+  await page.reload();
+  await dismissIntro(page);
+  await expect(page.getByRole('button', { name: 'Toggle sidebar' })).toHaveAttribute('aria-expanded', 'false');
+  await page.getByRole('button', { name: 'Toggle sidebar' }).click();
+  const profile = page.getByRole('button', { name: 'Profile', exact: true });
+  const admin = page.getByRole('link', { name: 'Admin Console', exact: true });
+  expect((await profile.boundingBox())!.y).toBeLessThan((await admin.boundingBox())!.y);
+  await profile.click();
+  await page.getByLabel('Preferred name', { exact: true }).fill('Fictional');
+  await page.getByRole('button', { name: 'Save profile', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Profile saved.');
+  await page.locator('#sidebar button[data-page="dashboard"]').click();
+  await expect(page.locator('.home-hero h1')).toHaveText('Hi, Fictional');
+  await page.screenshot({ path: '/tmp/mms-home-desktop.png', fullPage: true });
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.getByRole('button', { name: 'Toggle sidebar' }).click();
+  await expect(page.getByRole('dialog', { name: 'Navigation', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Toggle sidebar' })).toHaveAttribute('aria-expanded', 'false');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: '/tmp/mms-home-mobile.png', fullPage: true });
+  await page.getByRole('button', { name: 'Choose theme' }).click();
+  await page.getByRole('radio', { name: 'Midnight', exact: true }).check();
+  await page.screenshot({ path: '/tmp/mms-theme-picker.png' });
+  await page.getByRole('button', { name: 'Close themes' }).click();
+  await page.screenshot({ path: '/tmp/mms-home-dark.png', fullPage: true });
+  await page.getByRole('button', { name: 'More navigation' }).click();
+  await page.getByRole('button', { name: 'Tasks & deadlines', exact: true }).click();
+  await page.getByRole('button', { name: 'Assignments & exams', exact: true }).click();
+  await expect(page.locator('#navTitle')).toHaveText('Assignments & exams');
+  await expect(page.locator('#sidebar button[data-page="daytodo"]')).toHaveAttribute('aria-current', 'page');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

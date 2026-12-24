@@ -15,13 +15,16 @@ test('planner pages fit mobile and desktop and login uses the planner palette', 
   const routes = ['dashboard','academicworld','classes','academics','notebook','library','subjects','learning','assignments','study','progress','cases','calendar','secretary','tasks','visualboard','examtracker','attendance','countdown','weaktopics','practicallog','performance','revision','resources','guide','settings','goals','finance','youtube','weekend','backup'];
   for (const width of [390,768,1440]) {
     await page.setViewportSize({width,height:900});
-    for (const route of routes) {
-      await page.evaluate(slug => {
-        const control = document.querySelector('[data-page="' + slug + '"]');
-        if (control) (control as HTMLElement).click();
-      }, route);
-      await expect(page.locator('#view')).not.toBeEmpty();
-      expect(await page.evaluate(() => document.documentElement.scrollWidth), route + ' at ' + width).toBeLessThanOrEqual(width);
+    for (const palette of ['Blue', 'Midnight']) {
+      await page.getByRole('button', { name: 'Choose theme' }).click();
+      await page.getByRole('radio', { name: palette, exact: true }).check();
+      await page.getByRole('button', { name: 'Close themes' }).click();
+      for (const route of routes) {
+        await page.evaluate(`page=${JSON.stringify(route)};render();`);
+        await expect(page.locator('#view')).not.toBeEmpty();
+        await expect(page.getByRole('heading', { name: 'This page could not be displayed' })).toHaveCount(0);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), palette + ' ' + route + ' at ' + width).toBeLessThanOrEqual(width);
+      }
     }
   }
 });
