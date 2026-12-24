@@ -155,7 +155,8 @@ test('grouped navigation collapses on desktop and opens on tablets; profile rema
   await signIn(page, 'DEMO-ADMIN');
   await expect(page.locator('#sidebar .nav-section')).toHaveCount(3);
   await expect(page.locator('#sidebar .nav-section button')).toHaveCount(9);
-  await page.getByRole('button', { name: 'Toggle sidebar' }).click();
+  await expect(page.locator('#menuBtn')).toBeHidden();
+  await page.getByRole('button', { name: 'Close menu', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Toggle sidebar' })).toHaveAttribute('aria-expanded', 'false');
   await expect.poll(() => page.locator('.main').evaluate(el => Math.round(el.getBoundingClientRect().left))).toBe(0);
   await page.reload();
@@ -175,6 +176,10 @@ test('grouped navigation collapses on desktop and opens on tablets; profile rema
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.getByRole('button', { name: 'Toggle sidebar' }).click();
   await expect(page.getByRole('dialog', { name: 'Navigation', exact: true })).toBeVisible();
+  await expect(page.locator('#menuBtn')).toBeHidden();
+  await page.getByRole('button', { name: 'Close menu', exact: true }).click();
+  await expect(page.locator('#menuBtn')).toBeVisible();
+  await page.locator('#menuBtn').click();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Toggle sidebar' })).toHaveAttribute('aria-expanded', 'false');
   await page.setViewportSize({ width: 390, height: 844 });
@@ -190,4 +195,48 @@ test('grouped navigation collapses on desktop and opens on tablets; profile rema
   await expect(page.locator('#navTitle')).toHaveText('Assignments & exams');
   await expect(page.locator('#sidebar button[data-page="daytodo"]')).toHaveAttribute('aria-current', 'page');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+
+test('photograph cards expose clear bottom actions and the headers align', async ({ page }) => {
+  await signIn(page, 'DEMO-ADMIN');
+  const admin = page.getByRole('link', { name: 'Admin Console', exact: true });
+  await expect(admin.locator('.admin-emblem')).toContainText('🛡');
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const header = (await page.locator('.topbar').boundingBox())!;
+    expect(header.height).toBe(64);
+    if (width === 390) await page.locator('#menuBtn').click();
+    await expect(page.locator('#menuBtn')).toBeHidden();
+    const brand = (await page.locator('#sidebar .brand').boundingBox())!;
+    expect(Math.round(brand.y + brand.height)).toBe(Math.round(header.y + header.height));
+    await page.getByRole('button', { name: 'Close menu', exact: true }).click();
+    await expect(page.locator('#menuBtn')).toBeVisible();
+    const cards = page.locator('.photo-card');
+    await expect(cards).toHaveCount(3);
+    for (const card of await cards.all()) {
+      const overlay = await card.evaluate(el => getComputedStyle(el, '::before').content);
+      expect(overlay).toBe('none');
+      await expect(card.locator('.home-photo')).toHaveCSS('opacity', '1');
+      await expect(card.locator('.home-photo')).toHaveCSS('filter', 'none');
+      await expect(card.locator('.surface-head')).toHaveCount(0);
+      const details = (await card.locator('.photo-card-details').boundingBox())!;
+      const action = (await card.locator('.photo-card-action').boundingBox())!;
+      expect(action.y).toBeGreaterThanOrEqual(details.y + details.height);
+      await expect(card.locator('.photo-card-action [aria-hidden]')).toHaveText('→');
+    }
+    await expect(page.getByRole('button', { name: 'Add an activity', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add a task', exact: true })).toHaveCount(0);
+    await expect(page.locator('.home-pbl').getByRole('button', { name: 'View all', exact: true })).toHaveCount(0);
+    await expect(page.locator('.home-pbl').getByRole('button', { name: 'Open PBL', exact: true })).toBeVisible();
+  }
+  await page.screenshot({ path: '/tmp/mms-photo-cards-mobile.png', fullPage: true });
+  await page.locator('.home-grid .photo-card').first().getByRole('button', { name: 'View all', exact: true }).click();
+  await expect(page.locator('#navTitle')).toHaveText('My timetable');
+  await page.locator('.mobile-dock button[data-page="dashboard"]').click();
+  await page.locator('.home-grid .photo-card').nth(1).getByRole('button', { name: 'View all', exact: true }).click();
+  await expect(page.locator('#navTitle')).toHaveText('My day to-do');
+  await page.locator('.mobile-dock button[data-page="dashboard"]').click();
+  await page.locator('.home-pbl').getByRole('button', { name: 'Open PBL', exact: true }).click();
+  await expect(page.locator('#navTitle')).toHaveText('PBL Centre');
 });
