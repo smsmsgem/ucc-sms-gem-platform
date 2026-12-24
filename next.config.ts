@@ -4,7 +4,7 @@ const config: NextConfig = {
   experimental: { serverActions: { bodySizeLimit: '4mb' } },
   serverExternalPackages: ['@electric-sql/pglite', '@node-rs/argon2', 'pg'],
   outputFileTracingIncludes: {
-    '/planner': ['./reference/original/index.html'],
+    '/planner': ['./reference/original/index.html', './lib/planner-polish.css'],
     '/planner/*': ['./reference/original/*.png', './reference/original/icon.svg', './reference/original/manifest.webmanifest'],
   },
   async headers() {
