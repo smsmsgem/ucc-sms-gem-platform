@@ -248,3 +248,11 @@ html[data-palette] .photo-card .home-role {background:transparent!important;max-
 .photo-card-action span {font-size:18px;line-height:1;}
 .photo-card-action:hover {background:var(--app-accent);color:var(--app-on-accent);}
 @media(max-width:600px){html[data-palette] .topbar {padding:10px 16px;}html[data-palette] .photo-card {padding:20px!important;}.photo-card .home-role .link-btn {width:auto;}.photo-card-action {min-width:126px;}}
+/* Light palettes keep the reading area soft, then fade fully off the photo. */
+html[data-theme="light"] .photo-card::before {
+  background:linear-gradient(90deg,
+    color-mix(in srgb,var(--app-surface) 96%,transparent) 0%,
+    color-mix(in srgb,var(--app-surface) 90%,transparent) 48%,
+    color-mix(in srgb,var(--app-surface) 45%,transparent) 68%,
+    transparent 86%);
+}
