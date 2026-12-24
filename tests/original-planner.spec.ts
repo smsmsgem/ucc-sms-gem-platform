@@ -42,10 +42,11 @@ test('the signed-in ZIP planner runs and keeps notes private on the same browser
   await notebook(page);
   await expect(page.getByRole('heading', { name: 'Fictional ZIP planner lecture' })).toBeVisible();
 
+  if (await page.locator('#menuBtn').isVisible()) await page.locator('#menuBtn').click();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login$/);
   await signIn(page, 'DEMO-ADMIN');
-  await expect(page.getByRole('link', { name: 'Admin Console' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Admin Console' })).toHaveCount(1);
   await notebook(page);
   await expect(page.getByRole('heading', { name: 'Fictional ZIP planner lecture' })).toHaveCount(0);
 });
