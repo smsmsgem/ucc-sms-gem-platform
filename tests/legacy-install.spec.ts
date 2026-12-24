@@ -32,13 +32,15 @@ test('legacy backup previews private records and the install shell keeps private
   await page.reload();
   await expect(page.getByText('Original planner note',{exact:true})).toBeVisible();
   const paths = await page.evaluate(async () => {
-    const cache = await caches.open('saint-alice-static-v1');
+    const cache = await caches.open('saint-alice-static-v2');
     return (await cache.keys()).map(request => new URL(request.url).pathname);
   });
   expect(paths).toContain('/saint-alice-offline.html');
   expect(paths.some(path => path.startsWith('/workspace'))).toBe(false);
   await context.setOffline(true);
   await page.goto('/previous-dashboard');
-  await expect(page.getByRole('heading',{name:'Saint Alice is offline'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Connection interrupted'})).toBeVisible();
   await expect(page.getByText('Fictional legacy task')).toHaveCount(0);
+  await context.setOffline(false);
+  await expect(page.locator('#navTitle')).toHaveText('Dashboard', { timeout: 15_000 });
 });
