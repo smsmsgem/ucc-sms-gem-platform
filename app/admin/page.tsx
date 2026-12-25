@@ -106,14 +106,6 @@ export default async function AdminDashboard() {
         </div>
       </section>
 
-      <section className="adm-card" aria-labelledby="exam-admin-heading">
-        <div className="adm-card-head"><h2 id="exam-admin-heading">Exam Prep</h2></div>
-        <div className="adm-action-group is-left">
-          <Link href="/admin/question-bank" className="adm-mini-btn is-primary">Open Question Bank</Link>
-          <Link href="/admin/assessments" className="adm-mini-btn is-soft">Manage Live Assessments</Link>
-        </div>
-      </section>
-
       <div className="adm-kpi-strip" aria-label="Console overview">
         <Link href="/admin/users" className="adm-kpi is-accent">
           <b>{totalUsers}</b>
