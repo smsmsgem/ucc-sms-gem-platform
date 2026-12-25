@@ -194,8 +194,8 @@ test('grouped navigation collapses on desktop and opens on tablets; profile rema
   await page.getByRole('button', { name: 'Close themes' }).click();
   await page.screenshot({ path: '/tmp/mms-home-dark.png', fullPage: true });
   await page.locator('#menuBtn').click();
-  await page.getByRole('button', { name: 'Progress & tracking', exact: true }).click();
-  await page.getByRole('button', { name: 'Assignments & exams', exact: true }).click();
+  await page.locator('#sidebar [data-sb-toggle="progress"]').click();
+  await page.locator('#sidebar button[data-page="assignments"]').click();
   await expect(page.locator('#navTitle')).toHaveText('Assignments & exams');
   await expect(page.locator('#sidebar button[data-page="assignments"]')).toHaveAttribute('aria-current', 'page');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
