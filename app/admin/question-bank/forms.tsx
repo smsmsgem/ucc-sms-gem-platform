@@ -79,6 +79,7 @@ export function QuestionForm({
       <label>
         Question
         <textarea
+          aria-label="Question"
           name="stem"
           defaultValue={initial?.stem}
           required
@@ -88,6 +89,7 @@ export function QuestionForm({
       <label>
         Options — one per line
         <textarea
+          aria-label="Options — one per line"
           name="options"
           defaultValue={initial?.options?.join("\n")}
           required
@@ -111,7 +113,11 @@ export function QuestionForm({
       </label>
       <label>
         Explanation
-        <textarea name="explanation" defaultValue={initial?.explanation} />
+        <textarea
+          aria-label="Explanation"
+          name="explanation"
+          defaultValue={initial?.explanation}
+        />
       </label>
       <label>
         Source / attribution
