@@ -252,6 +252,7 @@ export async function saveImportDrafts(
     .trim()
     .max(120)
     .safeParse(form.get("topic") ?? "");
+  const publishBatch = form.get("publishBatch") === "on";
   if (!id.success || !topic.success)
     return { error: "Check the import and topic." };
 
@@ -298,6 +299,8 @@ export async function saveImportDrafts(
       [batch.course_id, batch.cohort_id, [...frequencies.keys()]],
     );
     const existing = new Set(matches.map((row) => row.key));
+    const targetStatus = publishBatch ? "published" : "draft";
+    const auditAction = publishBatch ? "question.publish" : "question.save";
     let count = 0;
     for (const [position, parsed] of drafts.entries()) {
       if (!parsed.success || savedPositions.has(position)) continue;
@@ -306,13 +309,14 @@ export async function saveImportDrafts(
       if (frequencies.get(key) !== 1 || existing.has(key)) continue;
       const [question] = await run<{ id: string }>(
         `INSERT INTO mcq_questions (cohort_id,course_id,created_by,topic,source,status,practice_enabled,import_id,import_position)
-         VALUES ($1,$2,$3,$4,$5,'draft',true,$6,$7) RETURNING id`,
+         VALUES ($1,$2,$3,$4,$5,$6,true,$7,$8) RETURNING id`,
         [
           batch.cohort_id,
           batch.course_id,
           admin.id,
           topic.data,
           batch.source,
+          targetStatus,
           id.data,
           position,
         ],
@@ -332,8 +336,8 @@ export async function saveImportDrafts(
         revision.id,
       ]);
       await run(
-        "INSERT INTO mcq_audit(actor_id,action,target_id) VALUES($1,'question.save',$2)",
-        [admin.id, question.id],
+        "INSERT INTO mcq_audit(actor_id,action,target_id) VALUES($1,$2,$3)",
+        [admin.id, auditAction, question.id],
       );
       count++;
     }
@@ -341,5 +345,123 @@ export async function saveImportDrafts(
   });
   if (count === null) return { error: "This import is unavailable." };
   revalidatePath("/admin/question-bank");
+  revalidatePath("/exam-prep");
+  if (publishBatch) {
+    return {
+      message:
+        count === 1
+          ? "1 question published to the bank."
+          : `${count} questions published to the bank.`,
+    };
+  }
   return { message: count === 1 ? "1 draft saved." : `${count} drafts saved.` };
+}
+
+const bulkActionSchema = z.object({
+  operation: z.enum([
+    "publish",
+    "draft",
+    "archive",
+    "enable_practice",
+    "disable_practice",
+  ]),
+  ids: z.array(z.uuid()).min(1).max(200),
+});
+
+export async function bulkUpdateQuestions(
+  _: { message?: string; error?: string },
+  form: FormData,
+): Promise<{ message?: string; error?: string }> {
+  const admin = await requireRole("admin");
+  const rawIds = form
+    .getAll("ids")
+    .map((v) => String(v))
+    .filter(Boolean);
+  const parsed = bulkActionSchema.safeParse({
+    operation: form.get("operation"),
+    ids: rawIds,
+  });
+  if (!parsed.success) {
+    return { error: "Select at least one question and a valid action." };
+  }
+  const { operation, ids } = parsed.data;
+  const isSuper = admin.role === "super_admin";
+
+  const updatedIds = await transaction(async (run) => {
+    let rows: { id: string }[] = [];
+    if (operation === "publish" || operation === "draft" || operation === "archive") {
+      const nextStatus =
+        operation === "publish"
+          ? "published"
+          : operation === "draft"
+            ? "draft"
+            : "archived";
+      rows = await run<{ id: string }>(
+        `UPDATE mcq_questions SET status=$1
+         WHERE id=ANY($2::uuid[]) AND (cohort_id=$3 OR $4::boolean)
+         RETURNING id`,
+        [nextStatus, ids, admin.cohort_id, isSuper],
+      );
+    } else {
+      const enable = operation === "enable_practice";
+      rows = await run<{ id: string }>(
+        `UPDATE mcq_questions SET practice_enabled=$1
+         WHERE id=ANY($2::uuid[]) AND (cohort_id=$3 OR $4::boolean)
+         RETURNING id`,
+        [enable, ids, admin.cohort_id, isSuper],
+      );
+    }
+    const auditAction =
+      operation === "publish"
+        ? "question.publish"
+        : operation === "archive"
+          ? "question.archive"
+          : "question.save";
+    for (const row of rows) {
+      await run(
+        "INSERT INTO mcq_audit(actor_id,action,target_id) VALUES($1,$2,$3)",
+        [admin.id, auditAction, row.id],
+      );
+    }
+    return rows.length;
+  });
+
+  revalidatePath("/admin/question-bank");
+  revalidatePath("/exam-prep");
+  const verb =
+    operation === "publish"
+      ? "published"
+      : operation === "draft"
+        ? "moved to draft"
+        : operation === "archive"
+          ? "archived"
+          : operation === "enable_practice"
+            ? "enabled for practice"
+            : "set to assessment-only";
+  return {
+    message:
+      updatedIds === 1
+        ? `1 question ${verb}.`
+        : `${updatedIds} questions ${verb}.`,
+  };
+}
+
+export async function restoreQuestion(form: FormData) {
+  const admin = await requireRole("admin");
+  const id = uuid.safeParse(form.get("id"));
+  if (!id.success) return;
+  await transaction(async (run) => {
+    const updated = await run(
+      "UPDATE mcq_questions SET status='draft' WHERE id=$1 AND (cohort_id=$2 OR $3::boolean) RETURNING id",
+      [id.data, admin.cohort_id, admin.role === "super_admin"],
+    );
+    if (updated.length) {
+      await run(
+        "INSERT INTO mcq_audit(actor_id,action,target_id) VALUES($1,'question.save',$2)",
+        [admin.id, id.data],
+      );
+    }
+  });
+  revalidatePath("/admin/question-bank");
+  revalidatePath("/exam-prep");
 }

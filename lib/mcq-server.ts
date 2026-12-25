@@ -6,7 +6,7 @@ export type Attempt = {
   owner_id: string;
   cohort_id: string;
   assessment_id: string | null;
-  mode: "practice" | "exam" | "live";
+  mode: "practice" | "exam" | "live" | "review";
   title: string;
   grading: string;
   pass_mark: number;

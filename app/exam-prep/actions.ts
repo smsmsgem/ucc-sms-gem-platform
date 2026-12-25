@@ -96,42 +96,115 @@ export async function startSession(
       .object({
         course: z.union([z.uuid(), z.literal("all")]),
         module: z.string().trim().min(1).max(200),
-        mode: z.enum(["practice", "exam"]),
-        count: z.coerce.number().int().min(1).max(100),
-        minutes: z.coerce.number().int().min(1).max(180),
-        filter: z.enum(["all", "bookmarks", "mistakes"]),
-        topic: z.string().max(120),
+        mode: z.enum(["practice", "exam", "review"]),
+        selectionMode: z.enum(["quantity", "range"]).default("quantity"),
+        count: z.coerce.number().int().min(1).max(100).default(10),
+        rangeStart: z.coerce.number().int().min(1).max(10000).optional(),
+        rangeEnd: z.coerce.number().int().min(1).max(10000).optional(),
+        minutes: z.coerce.number().int().min(1).max(180).default(30),
+        filter: z.enum(["all", "bookmarks", "mistakes"]).default("all"),
+        topic: z.string().max(120).default(""),
       })
       .safeParse({
         course: form.get("course"),
         module: form.get("module"),
         mode: form.get("mode"),
-        count: form.get("count"),
-        minutes: form.get("minutes"),
-        filter: form.get("filter"),
+        selectionMode: form.get("selectionMode") || "quantity",
+        count: form.get("count") || 10,
+        rangeStart: form.get("rangeStart") || undefined,
+        rangeEnd: form.get("rangeEnd") || undefined,
+        minutes: form.get("minutes") || 30,
+        filter: form.get("filter") || "all",
         topic: form.get("topic") ?? "",
       });
     if (!p.success) {
-      error = "Choose a course and 1–100 questions.";
+      error = "Choose a valid study module, discipline, and 1–100 questions.";
       return;
     }
     const d = p.data;
-    const questions = await run<AttemptQuestion>(
-      `SELECT r.id,q.id AS "questionId",r.stem,r.options,r.answer,r.explanation FROM mcq_questions q JOIN mcq_revisions r ON r.id=q.current_revision JOIN class_courses c ON c.id=q.course_id AND c.cohort_id=q.cohort_id WHERE q.cohort_id=$1 AND ($2='all' OR q.course_id::text=$2) AND c.module=$7 AND q.status='published' AND q.practice_enabled AND ($3='' OR q.topic=$3) AND ($4='all' OR ($4='bookmarks' AND EXISTS(SELECT 1 FROM mcq_bookmarks b WHERE b.question_id=q.id AND b.owner_id=$5)) OR ($4='mistakes' AND EXISTS(SELECT 1 FROM mcq_attempts a CROSS JOIN LATERAL jsonb_array_elements(a.questions) item WHERE a.owner_id=$5 AND a.mode<>'live' AND a.submitted_at IS NOT NULL AND item->>'questionId'=q.id::text AND (a.answers->>(item->>'id'))::integer IS DISTINCT FROM (item->>'answer')::integer))) ORDER BY random() LIMIT $6`,
-      [a.cohort_id, d.course, d.topic, d.filter, a.id, d.count, d.module],
-    );
-    if (questions.length < d.count) {
-      error = `Only ${questions.length} matching questions are available. Choose that number or fewer.`;
-      return;
+
+    let questions: AttemptQuestion[] = [];
+    if (d.selectionMode === "range") {
+      const start = d.rangeStart ?? 1;
+      const end = d.rangeEnd ?? start;
+      if (end < start || end - start + 1 > 100) {
+        error = "Choose a valid range of 1 to 100 questions (e.g. Q1–Q25).";
+        return;
+      }
+      const rangeSize = end - start + 1;
+      questions = await run<AttemptQuestion>(
+        `SELECT r.id,q.id AS "questionId",r.stem,r.options,r.answer,r.explanation
+         FROM mcq_questions q
+         JOIN mcq_revisions r ON r.id=q.current_revision
+         JOIN class_courses c ON c.id=q.course_id AND c.cohort_id=q.cohort_id
+         WHERE q.cohort_id=$1
+           AND ($2='all' OR q.course_id::text=$2)
+           AND c.module=$7
+           AND q.status='published'
+           AND q.practice_enabled
+           AND ($3='' OR q.topic=$3)
+           AND ($4='all'
+             OR ($4='bookmarks' AND EXISTS(SELECT 1 FROM mcq_bookmarks b WHERE b.question_id=q.id AND b.owner_id=$5))
+             OR ($4='mistakes' AND EXISTS(SELECT 1 FROM mcq_attempts a CROSS JOIN LATERAL jsonb_array_elements(a.questions) item WHERE a.owner_id=$5 AND a.mode NOT IN ('live','review') AND a.submitted_at IS NOT NULL AND item->>'questionId'=q.id::text AND (a.answers->>(item->>'id'))::integer IS DISTINCT FROM (item->>'answer')::integer)))
+         ORDER BY q.created_at ASC, q.id ASC
+         OFFSET $8 LIMIT $6`,
+        [a.cohort_id, d.course, d.topic, d.filter, a.id, rangeSize, d.module, start - 1],
+      );
+      if (!questions.length) {
+        error = "No matching questions were found in that range.";
+        return;
+      }
+    } else {
+      questions = await run<AttemptQuestion>(
+        `SELECT r.id,q.id AS "questionId",r.stem,r.options,r.answer,r.explanation
+         FROM mcq_questions q
+         JOIN mcq_revisions r ON r.id=q.current_revision
+         JOIN class_courses c ON c.id=q.course_id AND c.cohort_id=q.cohort_id
+         WHERE q.cohort_id=$1
+           AND ($2='all' OR q.course_id::text=$2)
+           AND c.module=$7
+           AND q.status='published'
+           AND q.practice_enabled
+           AND ($3='' OR q.topic=$3)
+           AND ($4='all'
+             OR ($4='bookmarks' AND EXISTS(SELECT 1 FROM mcq_bookmarks b WHERE b.question_id=q.id AND b.owner_id=$5))
+             OR ($4='mistakes' AND EXISTS(SELECT 1 FROM mcq_attempts a CROSS JOIN LATERAL jsonb_array_elements(a.questions) item WHERE a.owner_id=$5 AND a.mode NOT IN ('live','review') AND a.submitted_at IS NOT NULL AND item->>'questionId'=q.id::text AND (a.answers->>(item->>'id'))::integer IS DISTINCT FROM (item->>'answer')::integer)))
+         ORDER BY random() LIMIT $6`,
+        [a.cohort_id, d.course, d.topic, d.filter, a.id, d.count, d.module],
+      );
+      if (questions.length < d.count) {
+        error = `Only ${questions.length} matching questions are available. Choose that number or fewer.`;
+        return;
+      }
     }
+
+    let disciplineLabel = "All disciplines";
+    if (d.course !== "all") {
+      const [cRow] = await run<{ name: string }>(
+        "SELECT name FROM class_courses WHERE id=$1 AND cohort_id=$2",
+        [d.course, a.cohort_id],
+      );
+      if (cRow?.name) disciplineLabel = cRow.name;
+    }
+
+    const sessionTitle =
+      d.mode === "exam"
+        ? "Practice exam"
+        : d.mode === "review"
+          ? `${d.module} · ${disciplineLabel} (Review)`
+          : `${d.module} · ${disciplineLabel}`;
+
+    const initialAnswers = d.mode === "review" && questions[0] ? { [questions[0].id]: 1 } : {};
     const [row] = await run<{ id: string }>(
-      `INSERT INTO mcq_attempts(owner_id,cohort_id,mode,title,grading,questions,deadline) VALUES($1,$2,$3,$4,'standard',$5,$6) RETURNING id`,
+      `INSERT INTO mcq_attempts(owner_id,cohort_id,mode,title,grading,questions,answers,deadline)
+       VALUES($1,$2,$3,$4,'standard',$5,$6,$7) RETURNING id`,
       [
         a.id,
         a.cohort_id,
         d.mode,
-        d.mode === "practice" ? "MCQ practice" : "Practice exam",
+        sessionTitle,
         JSON.stringify(questions),
+        JSON.stringify(initialAnswers),
         d.mode === "exam" ? new Date(Date.now() + d.minutes * 60000) : null,
       ],
     );
@@ -140,6 +213,7 @@ export async function startSession(
   if (id) redirect("/exam-prep/" + id);
   return { error };
 }
+
 export async function sessionStatus(id: string) {
   const a = await requireApprovedAccount();
   if (!uuid.safeParse(id).success) return null;
@@ -154,6 +228,7 @@ export async function sessionStatus(id: string) {
       : null;
   });
 }
+
 export async function answerQuestion(
   id: string,
   question: string,
@@ -170,6 +245,7 @@ export async function answerQuestion(
     const row = await lockedAttempt(run, id, a.id, a.cohort_id);
     if (!row || row.submitted_at)
       return { error: "This session has ended.", submitted: true };
+    if (row.mode === "review") return { saved: true };
     const q = row.questions.find((q) => q.id === question);
     if (!q || value < 0 || value >= q.options.length)
       return { error: "Invalid answer." };
@@ -189,6 +265,23 @@ export async function answerQuestion(
       : { saved: true };
   });
 }
+
+export async function recordReviewVisit(id: string, question: string) {
+  const a = await requireApprovedAccount();
+  if (!uuid.safeParse(id).success || !uuid.safeParse(question).success) return;
+  await transaction(async (run) => {
+    const row = await lockedAttempt(run, id, a.id, a.cohort_id);
+    if (!row || row.submitted_at || row.mode !== "review") return;
+    if (!row.questions.some((q) => q.id === question)) return;
+    if (Object.hasOwn(row.answers, question)) return;
+    row.answers[question] = 1;
+    await run("UPDATE mcq_attempts SET answers=$2 WHERE id=$1", [
+      id,
+      JSON.stringify(row.answers),
+    ]);
+  });
+}
+
 export async function submitSession(id: string) {
   const a = await requireApprovedAccount();
   if (!uuid.safeParse(id).success) return;
@@ -198,6 +291,7 @@ export async function submitSession(id: string) {
   });
   redirect("/exam-prep/" + id);
 }
+
 export async function bookmarkQuestion(id: string, question: string) {
   const a = await requireApprovedAccount();
   if (!uuid.safeParse(id).success) return;

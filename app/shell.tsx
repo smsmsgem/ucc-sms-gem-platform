@@ -1,4 +1,4 @@
-import { BookOpen, LayoutDashboard, LibraryBig, LogOut, Menu, ShieldCheck } from 'lucide-react';
+import { BookOpen, LayoutDashboard, LogOut, Menu, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { canAccessAdmin, type Role } from '../lib/session';
 import { logout } from './actions';
@@ -20,7 +20,6 @@ function WorkspaceLinks({ consolePage, workspacePage, examPage, showConsole }: {
   return <>
     <Link aria-current={consolePage || workspacePage || examPage ? undefined : 'page'} href="/planner"><LayoutDashboard aria-hidden size={19} />Home</Link>
     <Link href="/exam-prep" aria-current={examPage ? 'page' : undefined}><BookOpen aria-hidden size={19} />Exam Prep</Link>
-    <Link href="/workspace" aria-current={workspacePage ? 'page' : undefined}><LibraryBig aria-hidden size={19} />Workspace</Link>
     {showConsole && <Link aria-current={consolePage ? 'page' : undefined} href="/admin">
       <ShieldCheck aria-hidden size={19} />Admin Console
     </Link>}

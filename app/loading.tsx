@@ -1,3 +1,3 @@
 export default function Loading() {
-  return <main className="workspace" role="status">Loading workspace…</main>;
+  return <div className="ex-route-loading" aria-busy="true" aria-label="Loading" />;
 }

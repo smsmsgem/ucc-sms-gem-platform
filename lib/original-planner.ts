@@ -58,8 +58,12 @@ export async function plannerHtml(account: { namespace: string; name: string; ad
       for (const [token, value] of Object.entries(palette)) {
         if (token !== 'mode') root.style.setProperty('--app-' + token.replace(/[A-Z]/g, x => '-' + x.toLowerCase()), value);
       }
+      const deepPage = new URLSearchParams(location.search).get('page');
+      if (deepPage && deepPage !== 'dashboard') {
+        root.classList.add('planner-boot-subpage');
+      }
       setTimeout(() => {
-        root.classList.remove('planner-booting');
+        root.classList.remove('planner-booting', 'planner-boot-subpage');
         document.getElementById('plannerBootSkeleton')?.remove();
       }, 3500);
     })();
@@ -90,6 +94,8 @@ export async function plannerHtml(account: { namespace: string; name: string; ad
   const bootStyle = `
     html.planner-booting body{overflow:hidden}
     html.planner-booting .layout{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+    html.planner-boot-subpage .boot-content{display:none}
+    html.planner-boot-subpage .boot-main{background:var(--app-bg,#fdf6f9)!important}
     .planner-boot-skeleton{position:fixed;inset:0;z-index:9999;display:flex;background:var(--app-bg,#fdf6f9);opacity:1;transition:opacity .22s ease;overflow:hidden}
     .planner-boot-skeleton.is-hidden{opacity:0;pointer-events:none}
     .boot-sidebar{width:252px;flex-shrink:0;background:var(--app-surface,#fff);border-right:1px solid var(--app-line,#efd9e4);padding:22px 18px;display:flex;flex-direction:column;gap:14px}

@@ -1936,4 +1936,9 @@ html[data-theme="dark"] .adm-field-msg.is-ok {
   }
 }
 
+.ex-route-loading {
+  min-height: 100dvh;
+  background: var(--app-bg, #fbf7f9);
+}
+
 

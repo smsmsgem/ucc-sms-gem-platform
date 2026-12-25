@@ -78,25 +78,42 @@ export function parseQuestionText(text: string) {
       let answer = -1,
         explanation = "";
       for (const line of lines) {
-        const option = line.match(/^([A-F])[.)]\s*(.+)$/i);
+        const option = line.match(/^(\*?)\s*\(?([A-F])\)?[.)]\s*(.+)$/i);
         const key = line.match(
-          /^(?:correct\s+answer|answer|key)\s*[:\-]\s*([A-F])\b/i,
+          /^(?:correct\s+answer|correct\s+option|answer|ans|key)\s*[:\-]\s*\(?([A-F])\)?\b/i,
         );
         const rationale = line.match(
-          /^(?:explanation|rationale)\s*[:\-]\s*(.*)$/i,
+          /^(?:explanation|rationale|discussion|note)\s*[:\-]\s*(.*)$/i,
         );
-        if (key) answer = key[1].toUpperCase().charCodeAt(0) - 65;
-        else if (rationale) explanation = rationale[1];
-        else if (option) {
-          if (option[1].toUpperCase().charCodeAt(0) - 65 !== options.length)
-            labelsValid = false;
-          options.push(option[2]);
-        } else if (!options.length)
+        if (key) {
+          answer = key[1].toUpperCase().charCodeAt(0) - 65;
+        } else if (rationale) {
+          explanation = rationale[1];
+        } else if (option) {
+          const letterIdx = option[2].toUpperCase().charCodeAt(0) - 65;
+          if (letterIdx !== options.length) labelsValid = false;
+          let optText = option[3].trim();
+          const hasStar =
+            Boolean(option[1]) ||
+            /\s*\(\s*correct\s*\)\s*$/i.test(optText) ||
+            /\s*\*\s*$/.test(optText);
+          if (hasStar && answer === -1) {
+            answer = letterIdx;
+            optText = optText
+              .replace(/\s*\(\s*correct\s*\)\s*$/i, "")
+              .replace(/\s*\*\s*$/, "")
+              .trim();
+          }
+          options.push(optText);
+        } else if (!options.length) {
           stem +=
             (stem ? "\n" : "") +
             line.replace(/^(?:Q(?:uestion)?\s*)?\d+[.)]\s*/i, "");
-        else if (explanation) explanation += "\n" + line;
-        else options[options.length - 1] += "\n" + line;
+        } else if (explanation) {
+          explanation += "\n" + line;
+        } else {
+          options[options.length - 1] += "\n" + line;
+        }
       }
       return { stem, options, answer: labelsValid ? answer : -1, explanation };
     })

@@ -136,10 +136,16 @@ export function StartForm({
 export function LiveStart({ id }: { id: string }) {
   const [state, action, pending] = useActionState(startSession, {});
   return (
-    <form action={action}>
+    <form action={action} className="ex-live-start-form">
       <input type="hidden" name="assessment" value={id} />
-      <button disabled={pending}>Start or resume assessment</button>
-      {state.error && <p role="alert">{state.error}</p>}
+      <button type="submit" className="adm-btn-primary" disabled={pending}>
+        {pending ? "Starting…" : "Start or resume assessment"}
+      </button>
+      {state.error && (
+        <p className="ex-alert" role="alert">
+          {state.error}
+        </p>
+      )}
     </form>
   );
 }
