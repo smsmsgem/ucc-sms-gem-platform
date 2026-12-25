@@ -44,6 +44,10 @@ test("admin import review → practice → timed exam → controlled live assess
   test.setTimeout(120000);
   page.setDefaultTimeout(15000);
   await login(page, "DEMO-ADMIN");
+  await page.goto("/admin");
+  await expect(page.getByRole("link", {name:"Open Question Bank",exact:true})).toBeVisible();
+  await expect(page.getByRole("link", {name:"Manage Live Assessments",exact:true})).toBeVisible();
+
   await page.goto("/admin/courses");
   await page.getByLabel("Module", { exact: true }).fill("Exam preparation");
   await page.getByLabel("Course name").fill("Fictional MCQ Foundations");
