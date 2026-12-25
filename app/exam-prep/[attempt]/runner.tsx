@@ -55,7 +55,7 @@ export function Runner({
           }
           if (pending.current.get(key) === value) pending.current.delete(key);
           if ("answer" in result && typeof result.answer === "number") {
-            setAnswers((a) => ({ ...a, [key]: value }));
+            setAnswers((a) => ({ ...a, [key]: result.selected ?? value }));
             setFeedback((f) => ({
               ...f,
               [key]: {

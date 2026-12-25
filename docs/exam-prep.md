@@ -15,3 +15,5 @@ Students' answers and histories are private to their account and cohort. Admin r
 ## Validation
 
 `tests/exam-prep.spec.ts` covers parsing, missing keys, scoring, safe student question payloads, reviewed text import, publication, practice feedback, bookmarks, reload persistence, timed exams, cross-account/cohort denial, live start/resume, hidden results, admin closure/release and mobile overflow. All fixtures are fictional. The complete existing suite protects planner, authentication, admin and academic workflows.
+
+Deployed preview checks also exercised all three document formats, practice scoring, live scheduling, persisted answers, hidden results, manual release and the aggregate CSV against the isolated Neon preview database. Fictional preview accounts were disabled after verification. The regression suite now initializes demo planner state explicitly and uses the current home greeting, theme names, sidebar groups and Admin Console navigation. Exam coverage includes immutable revision snapshots, stale practice screens on a second device, reconnect retry, attempt limits, timed expiry and rejection of late answers.

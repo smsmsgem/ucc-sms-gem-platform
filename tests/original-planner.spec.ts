@@ -57,7 +57,7 @@ test('the redesigned mobile home supports navigation, search, theme and notifica
   try {
     const page = await context.newPage();
     await signIn(page, 'DEMO-OTHER');
-    await page.evaluate(`db.tasks.push({id:'home-test-task',title:'Review fictional anatomy notes',due:isoToday(),done:false}); db.events.push({id:'home-test-meeting',title:'Fictional PBL discussion',date:isoToday(),time:'10:00',type:'PBL'}); render();`);
+    await page.evaluate(`db.dayTodos.push({id:'home-test-task',title:'Review fictional anatomy notes',date:isoToday(),done:false}); db.events.push({id:'home-test-meeting',title:'Fictional PBL discussion',date:isoToday(),time:'10:00',type:'PBL'}); render();`);
     await expect(page.locator('.cmd-grid')).toContainText('Review fictional anatomy notes');
     await expect(page.locator('.home-pbl')).toContainText('Fictional PBL discussion');
     await page.locator('.home-pbl button[data-role]').click();
@@ -141,10 +141,12 @@ test('six palettes style real surfaces, preserve edits and survive navigation an
   await page.locator('.appearance-settings').getByRole('radio', { name: 'Teal', exact: true }).check();
   await page.locator('#sidebar button[data-page="dashboard"]').click();
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'teal');
-  await expect(page.locator('.word-pronunciation')).toContainText(/^\(.+\)$/);
-  await expect(page.locator('.medical-word-card h3 .word-pronunciation')).toBeVisible();
-  await expect(page.locator('.medical-word-card')).toHaveCSS('background-image', 'none');
-  for (const image of await page.locator('.home-photo').all()) {
+  await page.getByRole('button', {name:/^Word of the Day:/}).click();
+  await expect(page.locator('#wordPreviewTerm')).not.toBeEmpty();
+  await expect(page.locator('.word-sheet-pron')).not.toBeEmpty();
+  await page.getByRole('button',{name:'Close Word of the Day',exact:true}).click();
+  await expect(page.locator('.home-inspiration-img')).toHaveCount(1);
+  for (const image of await page.locator('.home-inspiration-img').all()) {
     await image.scrollIntoViewIfNeeded();
     await expect.poll(() => image.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   }
@@ -169,7 +171,7 @@ test('grouped navigation collapses on desktop and opens on tablets; profile rema
   await profile.click();
   await page.getByLabel('Preferred name', { exact: true }).fill('Fictional');
   await page.getByRole('button', { name: 'Save profile', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('Profile saved.');
+  await expect(page.locator('#toast')).toContainText('Profile saved.');
   await page.locator('#sidebar button[data-page="dashboard"]').click();
   await expect(page.locator('.home-hero h1')).toContainText('Fictional');
   await page.screenshot({ path: '/tmp/mms-home-desktop.png', fullPage: true });

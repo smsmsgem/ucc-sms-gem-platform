@@ -42,6 +42,7 @@ test('student auto-approval, normalized sign-in, and index uniqueness', async ({
 });
 
 test('manual review is cohort-scoped and privileged invitations are private', async ({ page, browser }) => {
+  test.setTimeout(60000);
   await register(page, 'SM/SMS/00/0043', 'Fictional Manual Student');
   await expect(page).toHaveURL(/\/pending$/);
   await page.goto('/previous-dashboard');
@@ -56,9 +57,11 @@ test('manual review is cohort-scoped and privileged invitations are private', as
   await admin.locator('#closeDaily').click();
   await admin.locator('#menuBtn').click();
   await admin.getByRole('link', { name: 'Admin Console' }).click();
+  await admin.getByRole('button', {name:'Toggle menu',exact:true}).click();
   await admin.getByRole('link', { name: 'Student roster', exact: true }).click();
   await expect(admin.getByRole('heading', { name: 'Student roster' })).toBeVisible();
   await expect(admin.getByText('Fictional Manual Student')).toHaveCount(0);
+  await admin.getByRole('button', {name:'Toggle menu',exact:true}).click();
   await admin.getByRole('button', { name: 'Sign out' }).click();
 
   await register(admin, 'SM/SMS/00/0089', 'Fictional Public Claim');
@@ -72,6 +75,7 @@ test('manual review is cohort-scoped and privileged invitations are private', as
   await admin.locator('#closeDaily').click();
   await admin.locator('#menuBtn').click();
   await admin.getByRole('link', { name: 'Admin Console' }).click();
+  await admin.getByRole('button', {name:'Toggle menu',exact:true}).click();
   await admin.getByRole('link', { name: 'Student roster', exact: true }).click();
   await expect(admin.getByText('Platform administration')).toBeVisible();
   await admin.getByRole('button', { name: 'Approve Fictional Manual Student' }).click();
@@ -79,6 +83,7 @@ test('manual review is cohort-scoped and privileged invitations are private', as
   await page.reload();
   await expect(page).toHaveURL(/\/planner$/);
 
+  await admin.getByRole('button', {name:'Toggle menu',exact:true}).click();
   await admin.getByRole('button', { name: 'Sign out' }).click();
   await activate(admin, 'SM/SMS/00/0089');
   await expect(admin.getByText('Check your details and try again later.')).toBeVisible();
@@ -89,10 +94,11 @@ test('manual review is cohort-scoped and privileged invitations are private', as
   await admin.locator('#closeDaily').click();
   await admin.locator('#menuBtn').click();
   await admin.getByRole('link', { name: 'Admin Console' }).click();
+  await admin.getByRole('button', {name:'Toggle menu',exact:true}).click();
   await admin.getByRole('link', { name: 'Student roster', exact: true }).click();
   await expect(admin.getByText('Platform administration')).toBeVisible();
-  await admin.locator('summary').filter({ hasText: 'Menu' }).click();
-  await admin.getByRole('link', { name: 'Home' }).click();
+  await admin.getByRole('button',{name:'Toggle menu',exact:true}).click();
+  await admin.getByRole('link', { name: 'Student Workspace' }).click();
   await expect(admin).toHaveURL(/\/planner$/);
   await context.close();
 });

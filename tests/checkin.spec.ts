@@ -13,7 +13,7 @@ test('login check-in is compact, palette-aware and keeps meeting and task action
   const checkin = page.getByRole('dialog', { name: 'Daily check-in', exact: true });
   await expect(checkin).toBeVisible();
   // Demo accounts can have sample planner records. Establish the empty state explicitly.
-  await page.evaluate('db.events=[]; db.tasks=[]; db.dayTodos=[]; db.assignmentItems=[]; dailyBriefing();');
+  await page.evaluate('db.events=[]; db.academicEvents=[]; db.tasks=[]; db.dayTodos=[]; db.assignmentItems=[]; dailyBriefing();');
   await expect(checkin).toContainText('No meeting scheduled');
   await expect(checkin).toContainText('No pending tasks');
   await expect(checkin).not.toContainText(/Good morning|Good afternoon|Good evening|Future Dr|Let’s get you ready/);

@@ -172,14 +172,18 @@ export async function answerQuestion(
     if (!q || value < 0 || value >= q.options.length)
       return { error: "Invalid answer." };
     if (row.mode === "practice" && Object.hasOwn(row.answers, question))
-      return { answer: q.answer, explanation: q.explanation };
+      return {
+        answer: q.answer,
+        explanation: q.explanation,
+        selected: row.answers[question],
+      };
     row.answers[question] = value;
     await run("UPDATE mcq_attempts SET answers=$2 WHERE id=$1", [
       id,
       JSON.stringify(row.answers),
     ]);
     return row.mode === "practice"
-      ? { answer: q.answer, explanation: q.explanation }
+      ? { answer: q.answer, explanation: q.explanation, selected: value }
       : { saved: true };
   });
 }

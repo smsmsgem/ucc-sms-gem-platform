@@ -76,26 +76,22 @@ test("admin import review → practice → timed exam → controlled live assess
     .getByLabel("Course", { exact: true })
     .first()
     .selectOption({ label: "Fictional MCQ Foundations" });
-  await page
-    .getByLabel("Question document")
-    .setInputFiles({
-      name: "fictional.txt",
-      mimeType: "text/plain",
-      buffer: Buffer.from(
-        "1. Which fictional number is even?\nA. Three\nB. Four\nAnswer: B\nExplanation: FICTIONAL PRIVATE RATIONALE four is even.",
-      ),
-    });
+  await page.getByLabel("Question document").setInputFiles({
+    name: "fictional.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from(
+      "1. Which fictional number is even?\nA. Three\nB. Four\nAnswer: B\nExplanation: FICTIONAL PRIVATE RATIONALE four is even.",
+    ),
+  });
   await page.getByRole("button", { name: "Preview import" }).click();
   await expect(
     page.getByRole("heading", { name: "Review fictional.txt" }),
   ).toBeVisible();
-  const review = page
-    .locator("details")
-    .filter({
-      has: page.locator("summary", {
-        hasText: "Question 1 · Ready for review",
-      }),
-    });
+  const review = page.locator("details").filter({
+    has: page.locator("summary", {
+      hasText: "Question 1 · Ready for review",
+    }),
+  });
   await review.locator("summary").click();
   await review.getByLabel("Publish after saving").check();
   await review
@@ -115,10 +111,21 @@ test("admin import review → practice → timed exam → controlled live assess
   await expect(
     student.getByRole("heading", { name: "Which fictional number is even?" }),
   ).toBeVisible();
+  const stalePractice = await browser.newPage();
+  await login(stalePractice, "DEMO-PBL");
+  await stalePractice.goto(student.url());
   await student.getByLabel("B. Four", { exact: true }).check();
   await expect(
     student.getByText("Correct · Correct answer: B", { exact: true }),
   ).toBeVisible();
+  await stalePractice.getByLabel("A. Three", { exact: true }).check();
+  await expect(
+    stalePractice.getByLabel("B. Four", { exact: true }),
+  ).toBeChecked();
+  await expect(
+    stalePractice.getByText("Correct · Correct answer: B", { exact: true }),
+  ).toBeVisible();
+  await stalePractice.close();
   await student.getByRole("button", { name: "Bookmark", exact: true }).click();
   await expect(
     student.getByRole("button", { name: "Remove bookmark" }),
@@ -160,11 +167,34 @@ test("admin import review → practice → timed exam → controlled live assess
   await student.getByLabel("A. Three", { exact: true }).check();
   await expect(student.getByRole("status")).toContainText("All answers saved");
   const exam = student.url();
+  // Editing the bank must not change the answer key already captured by this exam.
+  async function reviseAnswer(answer: string, explanation: string) {
+    await page.goto("/admin/question-bank");
+    const saved = page.locator("details").filter({
+      has: page.locator("summary", {
+        hasText: "Which fictional number is even?",
+      }),
+    });
+    await saved.locator("summary").click();
+    await saved
+      .getByLabel("Correct answer", { exact: true })
+      .selectOption(answer);
+    await saved.getByLabel("Explanation", { exact: true }).fill(explanation);
+    await saved
+      .getByRole("button", { name: "Save question", exact: true })
+      .click();
+    await expect(saved.getByRole("status")).toContainText("Saved.");
+  }
+  await reviseAnswer("0", "Fictional newer revision rationale.");
   await student.reload();
   await expect(student.getByLabel("A. Three", { exact: true })).toBeChecked();
   student.once("dialog", (d) => d.accept());
   await student.getByRole("button", { name: "Submit session" }).click();
   await expect(student.getByText("0% · 0/1 points")).toBeVisible();
+  await expect(
+    student.getByText("Correct answer: Four", { exact: true }),
+  ).toBeVisible();
+  await reviseAnswer("1", "FICTIONAL PRIVATE RATIONALE four is even.");
   await page.goto("/admin/assessments");
   await page.getByText("Create assessment", { exact: true }).click();
   await page.getByLabel("Title", { exact: true }).fill("Fictional live MCQ");
@@ -230,6 +260,11 @@ test("admin import review → practice → timed exam → controlled live assess
       exact: true,
     }),
   ).toBeVisible();
+  const report = await page.request.get("/admin/assessments/export");
+  expect(report.headers()["content-type"]).toContain("text/csv");
+  const reportText = await report.text();
+  expect(reportText).toContain("Fictional live MCQ");
+  expect(reportText).not.toContain("Demo PBL Student");
   await student.setViewportSize({ width: 390, height: 844 });
   await student.goto("/exam-prep");
   expect(
