@@ -1,7 +1,12 @@
 import { query } from "../../../lib/db";
 import { requireRole } from "../../../lib/session";
 import { questionDraft, type DraftQuestion } from "../../../lib/mcq";
-import { ImportForm, QuestionForm, type Course } from "./forms";
+import {
+  ImportForm,
+  QuestionForm,
+  SaveImportDraftsForm,
+  type Course,
+} from "./forms";
 import { archiveQuestion } from "./actions";
 import "../../exam-prep/exam.css";
 export default async function Bank({
@@ -49,19 +54,22 @@ export default async function Bank({
       `SELECT i.* FROM mcq_imports i JOIN class_courses c ON c.id=i.course_id WHERE i.id=$1 AND i.owner_id=$2 AND (c.cohort_id=$3 OR $4::boolean)`,
       [param.import, admin.id, ...scope],
     );
-  const stemKey = (stem: string) => stem.trim().replace(/\s+/g, " ").toLowerCase();
+  const stemKey = (stem: string) =>
+    stem.trim().replace(/\s+/g, " ").toLowerCase();
   const batchCounts = new Map<string, number>();
   for (const draft of imported?.drafts ?? []) {
     const key = stemKey(draft.stem);
     batchCounts.set(key, (batchCounts.get(key) ?? 0) + 1);
   }
-  const bankMatches = imported ? await query<{ key: string }>(
-    `SELECT DISTINCT lower(regexp_replace(trim(r.stem), '[[:space:]]+', ' ', 'g')) AS key
+  const bankMatches = imported
+    ? await query<{ key: string }>(
+        `SELECT DISTINCT lower(trim(regexp_replace(r.stem, '[[:space:]]+', ' ', 'g'))) AS key
      FROM mcq_questions q JOIN mcq_revisions r ON r.id=q.current_revision
-     WHERE q.course_id=$1 AND lower(regexp_replace(trim(r.stem), '[[:space:]]+', ' ', 'g'))=ANY($2::text[])`,
-    [imported.course_id, [...batchCounts.keys()]],
-  ) : [];
-  const existingStems = new Set(bankMatches.map(row => row.key));
+     WHERE q.course_id=$1 AND lower(trim(regexp_replace(r.stem, '[[:space:]]+', ' ', 'g')))=ANY($2::text[])`,
+        [imported.course_id, [...batchCounts.keys()]],
+      )
+    : [];
+  const existingStems = new Set(bankMatches.map((row) => row.key));
   return (
     <div className="adm-page exam">
       <header>
@@ -87,11 +95,20 @@ export default async function Bank({
       {imported && (
         <section>
           <h2>Review {imported.source}</h2>
-          <p>{imported.drafts.length} extracted · {imported.drafts.filter(draft => !questionDraft.safeParse(draft).success).length} need correction</p>
+          <p>
+            {imported.drafts.length} extracted ·{" "}
+            {
+              imported.drafts.filter(
+                (draft) => !questionDraft.safeParse(draft).success,
+              ).length
+            }{" "}
+            need correction
+          </p>
           <details>
             <summary>Extracted source text</summary>
             <pre className="exam-source">{imported.extracted_text}</pre>
           </details>
+          {param.import && <SaveImportDraftsForm importId={param.import} />}
           {imported.drafts.map((draft, i) => (
             <details className="exam-card" key={i}>
               <summary>
@@ -99,8 +116,12 @@ export default async function Bank({
                 {questionDraft.safeParse(draft).success
                   ? "Ready for review"
                   : "Needs correction"}
-                {existingStems.has(stemKey(draft.stem)) ? " · Possible duplicate in bank" : ""}
-                {(batchCounts.get(stemKey(draft.stem)) ?? 0) > 1 ? " · Repeated in this import" : ""}
+                {existingStems.has(stemKey(draft.stem))
+                  ? " · Possible duplicate in bank"
+                  : ""}
+                {(batchCounts.get(stemKey(draft.stem)) ?? 0) > 1
+                  ? " · Repeated in this import"
+                  : ""}
               </summary>
               <QuestionForm
                 courses={courses}

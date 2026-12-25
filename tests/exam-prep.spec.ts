@@ -72,14 +72,28 @@ test("admin import review → practice → timed exam → controlled live assess
     ).toBeVisible();
   }
   await page.goto("/admin/question-bank");
-  await page.getByLabel("Course", { exact: true }).first().selectOption({ label: "Fictional MCQ Foundations" });
-  await page.getByLabel("Or paste question text").fill(
-    "1. Is four even?\nA. Yes\nB. No\nAnswer: A\n\n2. Is four even?\nA. Yes\nB. No",
-  );
+  await page
+    .getByLabel("Course", { exact: true })
+    .first()
+    .selectOption({ label: "Fictional MCQ Foundations" });
+  await page
+    .getByLabel("Or paste question text")
+    .fill(
+      "1. Is four even?\nA. Yes\nB. No\nAnswer: A\n\n2. Is four even?\nA. Yes\nB. No\n\n3. Is nine odd?\nA. Yes\nB. No\nAnswer: A",
+    );
   await page.getByRole("button", { name: "Preview import" }).click();
-  await expect(page.getByRole("heading", { name: "Review Pasted questions" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Review Pasted questions" }),
+  ).toBeVisible();
   await expect(page.getByText(/Repeated in this import/)).toHaveCount(2);
   await expect(page.getByText(/Question 2 · Needs correction/)).toBeVisible();
+  await page.getByLabel("Topic for this batch").fill("Basic arithmetic");
+  await page.getByRole("button", { name: "Save valid drafts" }).click();
+  await expect(page.getByText("1 draft saved.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Save valid drafts" }).click();
+  await expect(
+    page.getByText("0 drafts saved.", { exact: true }),
+  ).toBeVisible();
 
   await page.goto("/admin/question-bank");
   await page
@@ -242,7 +256,9 @@ test("admin import review → practice → timed exam → controlled live assess
   await second.goto(live);
   await expect(second.getByLabel("B. Four", { exact: true })).toBeChecked();
   await second.goto("/exam-prep?tab=live");
-  await second.getByRole("link", {name:"Resume assessment",exact:true}).click();
+  await second
+    .getByRole("link", { name: "Resume assessment", exact: true })
+    .click();
   await expect(second).toHaveURL(live);
   student.once("dialog", (d) => d.accept());
   await student.getByRole("button", { name: "Submit session" }).click();
@@ -250,7 +266,9 @@ test("admin import review → practice → timed exam → controlled live assess
     student.getByRole("heading", { name: "Session submitted" }),
   ).toBeVisible();
   await second.goto("/exam-prep?tab=live");
-  await expect(second.getByText("All attempts used", {exact:true})).toBeVisible();
+  await expect(
+    second.getByText("All attempts used", { exact: true }),
+  ).toBeVisible();
   expect(await student.content()).not.toContain("FICTIONAL PRIVATE RATIONALE");
   await student.reload();
   await expect(
@@ -258,7 +276,10 @@ test("admin import review → practice → timed exam → controlled live assess
   ).toBeVisible();
   await page.getByRole("button", { name: "Close assessment" }).click();
   await page.getByRole("button", { name: "Release results" }).click();
-  await student.reload();
+  await student.goto("/exam-prep?tab=live");
+  await student
+    .getByRole("link", { name: "Review last result", exact: true })
+    .click();
   await expect(student.getByText("100% · 1/1 points")).toBeVisible();
   await expect(
     student.getByText("FICTIONAL PRIVATE RATIONALE four is even.", {
@@ -296,7 +317,7 @@ test("server deadline finalizes an unanswered timed exam", async ({ page }) => {
   await page.getByRole("button", { name: /^Exam preparation/ }).click();
   await page
     .getByLabel("Course", { exact: true })
-    .selectOption({ label: "Fictional MCQ Foundations" });
+    .selectOption({ label: "All disciplines" });
   await page.getByLabel("Questions", { exact: true }).fill("1");
   await page.getByLabel("Time in minutes").fill("1");
   await page.getByRole("button", { name: "Start practice exam" }).click();

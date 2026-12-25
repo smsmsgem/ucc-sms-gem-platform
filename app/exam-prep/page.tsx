@@ -12,7 +12,12 @@ export default async function ExamPrep({
 }) {
   const a = await requireApprovedAccount();
   const { tab = "practice" } = await searchParams;
-  const courses = await query<{ id: string; name: string; module: string; available: number }>(
+  const courses = await query<{
+    id: string;
+    name: string;
+    module: string;
+    available: number;
+  }>(
     "SELECT c.id,c.name,c.module,(SELECT count(*)::integer FROM mcq_questions q WHERE q.course_id=c.id AND q.cohort_id=c.cohort_id AND q.status='published' AND q.practice_enabled) AS available FROM class_courses c WHERE c.cohort_id=$1 ORDER BY c.name",
     [a.cohort_id],
   );
@@ -33,14 +38,24 @@ export default async function ExamPrep({
     discipline: string;
     attempts_used: number;
     resume_id: string | null;
+    last_attempt_id: string | null;
+    results_released: boolean;
+    closed: boolean;
   }>(
     `SELECT s.id,s.title,s.duration_minutes,s.attempts_allowed,s.opens_at,s.closes_at,s.grading,s.pass_mark,
-       c.module,c.name AS discipline,
+       c.module,c.name AS discipline,s.results_released,
+       (s.state='closed' OR s.closes_at<=now()) AS closed,
+       (SELECT t.id FROM mcq_attempts t WHERE t.assessment_id=s.id AND t.owner_id=$2 AND t.cohort_id=$1
+        ORDER BY t.started_at DESC LIMIT 1) AS last_attempt_id,
        (SELECT count(*)::integer FROM mcq_attempts t WHERE t.assessment_id=s.id AND t.owner_id=$2 AND t.cohort_id=$1) AS attempts_used,
        (SELECT t.id FROM mcq_attempts t WHERE t.assessment_id=s.id AND t.owner_id=$2 AND t.cohort_id=$1
         AND t.submitted_at IS NULL AND t.deadline>now() ORDER BY t.started_at DESC LIMIT 1) AS resume_id
      FROM mcq_assessments s JOIN class_courses c ON c.id=s.course_id
-     WHERE s.cohort_id=$1 AND s.state='published' AND s.closes_at>now() ORDER BY s.opens_at`,
+     WHERE s.cohort_id=$1 AND s.state IN ('published','closed')
+       AND ((s.state='published' AND s.closes_at>now()) OR EXISTS (
+         SELECT 1 FROM mcq_attempts t WHERE t.assessment_id=s.id AND t.owner_id=$2 AND t.cohort_id=$1
+       ))
+     ORDER BY (s.state='published' AND s.closes_at>now()) DESC,s.opens_at DESC`,
     [a.cohort_id, a.id],
   );
   const history = await query<{
@@ -86,16 +101,21 @@ export default async function ExamPrep({
             {live.map((s) => (
               <article className="exam-card" key={s.id}>
                 <h3>{s.title}</h3>
-                <p className="exam-meta">{s.module} · {s.discipline}</p>
+                <p className="exam-meta">
+                  {s.module} · {s.discipline}
+                </p>
                 <p>
-                  {s.duration_minutes} minutes · {s.attempts_used} of {s.attempts_allowed} attempts used
-                  · {s.pass_mark}% pass
+                  {s.duration_minutes} minutes · {s.attempts_used} of{" "}
+                  {s.attempts_allowed} attempts used · {s.pass_mark}% pass
                 </p>
                 <p>
                   {s.grading === "negative"
                     ? "+1 correct, −1 wrong, 0 unanswered"
                     : "+1 correct, 0 wrong or unanswered"}
-                  . Results released by your admin.
+                  .{" "}
+                  {s.results_released
+                    ? "Results released."
+                    : "Results pending release."}
                 </p>
                 <p>
                   Opens{" "}
@@ -108,9 +128,13 @@ export default async function ExamPrep({
                   })}{" "}
                   (Ghana)
                 </p>
-                {new Date(s.opens_at).getTime() <= serverTime() ? (
+                {s.closed ? (
+                  <p>Assessment closed</p>
+                ) : new Date(s.opens_at).getTime() <= serverTime() ? (
                   s.resume_id ? (
-                    <Link href={`/exam-prep/${s.resume_id}`}>Resume assessment</Link>
+                    <Link href={`/exam-prep/${s.resume_id}`}>
+                      Resume assessment
+                    </Link>
                   ) : s.attempts_used < s.attempts_allowed ? (
                     <LiveStart id={s.id} />
                   ) : (
@@ -118,6 +142,13 @@ export default async function ExamPrep({
                   )
                 ) : (
                   <p>Not open yet</p>
+                )}
+                {s.last_attempt_id && (s.closed || !s.resume_id) && (
+                  <Link href={`/exam-prep/${s.last_attempt_id}`}>
+                    {s.results_released
+                      ? "Review last result"
+                      : "View last attempt"}
+                  </Link>
                 )}
               </article>
             ))}
