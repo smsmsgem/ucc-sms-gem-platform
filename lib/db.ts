@@ -98,3 +98,26 @@ export async function query<Row extends Record<string, unknown>>(sql: string, va
     : await database.query<Row>(sql, values);
   return result.rows;
 }
+
+export type DatabaseQuery = <Row extends Record<string, unknown>>(sql: string, values?: unknown[]) => Promise<Row[]>;
+
+export async function transaction<T>(work: (run: DatabaseQuery) => Promise<T>): Promise<T> {
+  const database = await getDatabase();
+  if (database instanceof PGlite) {
+    return database.transaction(async tx => work(async <Row extends Record<string, unknown>>(sql: string, values: unknown[] = []) =>
+      (await tx.query<Row>(sql, values)).rows));
+  }
+  const client = await database.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await work(async <Row extends Record<string, unknown>>(sql: string, values: unknown[] = []) =>
+      (await client.query<Row>(sql, values)).rows);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}

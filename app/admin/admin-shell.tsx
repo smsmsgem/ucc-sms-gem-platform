@@ -62,6 +62,8 @@ const PRIMARY_NAV = [
 ];
 
 const OPERATIONS_NAV = [
+  { href: '/admin/question-bank', label: 'Question Bank', icon: BookOpen },
+  { href: '/admin/assessments', label: 'Assessments', icon: CalendarClock },
   { href: '/admin/roster', label: 'Student roster', icon: UserCheck },
   { href: '/admin/courses', label: 'Courses', icon: BookOpen },
   { href: '/admin/groups', label: 'PBL groups', icon: Users },

@@ -1,0 +1,176 @@
+.exam {
+  max-width: 1100px;
+  margin: auto;
+}
+.exam h1 {
+  font-size: clamp(1.8rem, 4vw, 2.5rem);
+}
+.exam h2 {
+  font-size: 1.3rem;
+}
+.exam p {
+  line-height: 1.6;
+}
+.exam-card {
+  background: var(--app-surface, #fff);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: clamp(16px, 3vw, 28px);
+  margin: 20px 0;
+  overflow-wrap: anywhere;
+}
+.exam-form {
+  display: grid;
+  gap: 16px;
+  max-width: 720px;
+  margin-top: 18px;
+}
+.exam-form label {
+  display: grid;
+  gap: 7px;
+  font-weight: 600;
+}
+.exam input:not([type="checkbox"]):not([type="radio"]),
+.exam select,
+.exam textarea {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 10px;
+  background: var(--app-surface, #fff);
+  color: inherit;
+  font: inherit;
+}
+.exam textarea {
+  min-height: 100px;
+}
+.exam button,
+.exam .exam-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 17px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: none;
+}
+.exam button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.exam-tabs,
+.exam-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 18px 0;
+}
+.exam-tabs a {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--soft);
+  color: var(--ink);
+}
+.exam summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 8px 0;
+  font-weight: 600;
+}
+.exam-source {
+  white-space: pre-wrap;
+  max-height: 400px;
+  overflow: auto;
+}
+.exam-option {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin: 12px 0;
+  white-space: pre-wrap;
+}
+.exam-option:has(input:checked) {
+  background: var(--soft);
+  border-color: var(--accent);
+}
+.exam-option input {
+  margin-top: 5px;
+  min-width: 18px;
+  min-height: 18px;
+}
+.exam-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.exam-grid button {
+  min-width: 44px;
+}
+.exam-meta {
+  color: var(--muted);
+}
+.exam-review {
+  white-space: pre-wrap;
+}
+.exam [role="alert"] {
+  color: #a0273c;
+}
+.exam-timer {
+  font-variant-numeric: tabular-nums;
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+.exam-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.exam-table td,
+.exam-table th {
+  text-align: left;
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.exam-table-wrap {
+  overflow: auto;
+}
+@media (max-width: 600px) {
+  .exam-card {
+    border-radius: 12px;
+  }
+  .exam-actions > * {
+    flex: 1;
+  }
+  .exam-table {
+    min-width: 550px;
+  }
+}
+
+.exam input[type="checkbox"],
+.exam input[type="radio"] {
+  width: 18px;
+  min-height: 18px;
+  flex: none;
+  accent-color: var(--accent);
+}
+.exam button,
+.exam .exam-link {
+  color: var(--app-on-accent, #fff);
+}
+.exam-tabs a[aria-current="page"],
+.exam-grid button[aria-current="step"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+body:has(.exam) .shell > .sidebar,
+body:has(.exam) .mobile-menu nav {
+  background: var(--app-surface, #fff);
+}

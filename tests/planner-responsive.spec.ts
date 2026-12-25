@@ -15,7 +15,7 @@ test('planner pages fit mobile and desktop and login uses the planner palette', 
   const routes = ['dashboard','academicworld','classes','academics','notebook','library','subjects','learning','assignments','study','progress','cases','calendar','secretary','tasks','visualboard','examtracker','attendance','countdown','weaktopics','practicallog','performance','revision','resources','guide','settings','goals','finance','youtube','weekend','backup'];
   for (const width of [390,768,1440]) {
     await page.setViewportSize({width,height:900});
-    for (const palette of ['Blue', 'Midnight']) {
+    for (const palette of ['Blue', 'Midnight Blue']) {
       await page.getByRole('button', { name: 'Choose theme' }).click();
       await page.getByRole('radio', { name: palette, exact: true }).check();
       await page.getByRole('button', { name: 'Close themes' }).click();

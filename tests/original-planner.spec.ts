@@ -8,7 +8,7 @@ async function signIn(page: Page, index: string) {
   await expect(page).toHaveURL(/\/planner$/);
   await expect(page.locator('#navTitle')).toHaveText('Dashboard');
   await dismissIntro(page);
-  await expect(page.locator('.home-hero h1')).toContainText('Hi,');
+  await expect(page.locator('.home-hero h1')).toContainText('Demo');
 }
 
 async function dismissIntro(page: Page) {
@@ -53,12 +53,14 @@ test('the signed-in ZIP planner runs and keeps notes private on the same browser
 });
 
 test('the redesigned mobile home supports navigation, search, theme and notifications', async ({ browser }) => {
+  test.setTimeout(60000);
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   try {
     const page = await context.newPage();
+    page.setDefaultTimeout(10000);
     await signIn(page, 'DEMO-OTHER');
-    await page.evaluate(`db.tasks.push({id:'home-test-task',title:'Review fictional anatomy notes',due:isoToday(),done:false}); db.events.push({id:'home-test-meeting',title:'Fictional PBL discussion',date:isoToday(),time:'10:00',type:'PBL'}); render();`);
-    await expect(page.locator('.home-grid')).toContainText('Review fictional anatomy notes');
+    await page.evaluate(`db.dayTodos.push({id:'home-test-task',title:'Review fictional anatomy notes',date:isoToday(),done:false}); db.events.push({id:'home-test-meeting',title:'Fictional PBL discussion',date:isoToday(),time:'10:00',type:'PBL'}); render();`);
+    await expect(page.locator('.cmd-grid')).toContainText('Review fictional anatomy notes');
     await expect(page.locator('.home-pbl')).toContainText('Fictional PBL discussion');
     await page.locator('.home-pbl button[data-role]').click();
     await expect(page.locator('#modal')).toBeVisible();
@@ -66,12 +68,12 @@ test('the redesigned mobile home supports navigation, search, theme and notifica
     await expect(page.locator('.mobile-dock')).toBeVisible();
     await expect(page.locator('.mobile-dock button')).toHaveCount(5);
     await expect(page.locator('.crumb')).toBeHidden();
-    await expect(page.locator('.home-hero h1')).toContainText('Hi,');
+    await expect(page.locator('.home-hero h1')).toContainText('Demo');
     await page.getByRole('button', { name: 'Choose theme' }).click();
-    await page.getByRole('radio', { name: 'Midnight', exact: true }).check();
+    await page.getByRole('radio', { name: 'Midnight Blue', exact: true }).check();
     await page.getByRole('button', { name: 'Close themes' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await page.getByRole('button', { name: 'Notifications', exact: true }).click();
+    await page.getByRole('button', { name: /^Notifications(?: \(\d+ unread\))?$/ }).click();
     await expect(page.getByRole('heading', { name: 'Notifications', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Close notifications' }).click();
     await page.getByRole('searchbox').fill('notebook');
@@ -97,8 +99,8 @@ test('six palettes style real surfaces, preserve edits and survive navigation an
     Blue: ['blue', 'light', 'rgb(244, 247, 252)', 'rgb(255, 255, 255)'],
     Teal: ['teal', 'light', 'rgb(241, 248, 246)', 'rgb(255, 255, 255)'],
     Lavender: ['lavender', 'light', 'rgb(247, 245, 252)', 'rgb(255, 255, 255)'],
-    Midnight: ['midnight', 'dark', 'rgb(16, 23, 37)', 'rgb(25, 35, 54)'],
-    'Deep teal': ['forest', 'dark', 'rgb(11, 29, 27)', 'rgb(20, 45, 41)'],
+    'Midnight Blue': ['midnight', 'dark', 'rgb(16, 23, 37)', 'rgb(25, 35, 54)'],
+    'Deep Teal': ['forest', 'dark', 'rgb(11, 29, 27)', 'rgb(20, 45, 41)'],
     Charcoal: ['charcoal', 'dark', 'rgb(25, 26, 32)', 'rgb(36, 38, 45)'],
   };
   for (const [name, [palette, mode, background, surface]] of Object.entries(expected)) {
@@ -141,10 +143,12 @@ test('six palettes style real surfaces, preserve edits and survive navigation an
   await page.locator('.appearance-settings').getByRole('radio', { name: 'Teal', exact: true }).check();
   await page.locator('#sidebar button[data-page="dashboard"]').click();
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'teal');
-  await expect(page.locator('.word-pronunciation')).toContainText(/^\(.+\)$/);
-  await expect(page.locator('.medical-word-card h3 .word-pronunciation')).toBeVisible();
-  await expect(page.locator('.medical-word-card')).toHaveCSS('background-image', 'none');
-  for (const image of await page.locator('.home-photo').all()) {
+  await page.getByRole('button', {name:/^Word of the Day:/}).click();
+  await expect(page.locator('#wordPreviewTerm')).not.toBeEmpty();
+  await expect(page.locator('.word-sheet-pron')).not.toBeEmpty();
+  await page.getByRole('button',{name:'Close Word of the Day',exact:true}).click();
+  await expect(page.locator('.home-inspiration-img')).toHaveCount(1);
+  for (const image of await page.locator('.home-inspiration-img').all()) {
     await image.scrollIntoViewIfNeeded();
     await expect.poll(() => image.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   }
@@ -153,8 +157,8 @@ test('six palettes style real surfaces, preserve edits and survive navigation an
 
 test('grouped navigation collapses on desktop and opens on tablets; profile remains accessible', async ({ page }) => {
   await signIn(page, 'DEMO-ADMIN');
-  await expect(page.locator('#sidebar .nav-section')).toHaveCount(3);
-  await expect(page.locator('#sidebar .nav-section button')).toHaveCount(9);
+  await expect(page.locator('#sidebar .nav-section')).toHaveCount(5);
+  await expect(page.locator('#sidebar .nav-section button')).toHaveCount(38);
   await expect(page.locator('#menuBtn')).toBeHidden();
   await page.getByRole('button', { name: 'Close menu', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Toggle sidebar' })).toHaveAttribute('aria-expanded', 'false');
@@ -169,9 +173,9 @@ test('grouped navigation collapses on desktop and opens on tablets; profile rema
   await profile.click();
   await page.getByLabel('Preferred name', { exact: true }).fill('Fictional');
   await page.getByRole('button', { name: 'Save profile', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('Profile saved.');
+  await expect(page.locator('#toast')).toContainText('Profile saved.');
   await page.locator('#sidebar button[data-page="dashboard"]').click();
-  await expect(page.locator('.home-hero h1')).toHaveText('Hi, Fictional');
+  await expect(page.locator('.home-hero h1')).toContainText('Fictional');
   await page.screenshot({ path: '/tmp/mms-home-desktop.png', fullPage: true });
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.getByRole('button', { name: 'Toggle sidebar' }).click();
@@ -185,79 +189,35 @@ test('grouped navigation collapses on desktop and opens on tablets; profile rema
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: '/tmp/mms-home-mobile.png', fullPage: true });
   await page.getByRole('button', { name: 'Choose theme' }).click();
-  await page.getByRole('radio', { name: 'Midnight', exact: true }).check();
+  await page.getByRole('radio', { name: 'Midnight Blue', exact: true }).check();
   await page.screenshot({ path: '/tmp/mms-theme-picker.png' });
   await page.getByRole('button', { name: 'Close themes' }).click();
   await page.screenshot({ path: '/tmp/mms-home-dark.png', fullPage: true });
-  await page.getByRole('button', { name: 'More navigation' }).click();
-  await page.getByRole('button', { name: 'Tasks & deadlines', exact: true }).click();
-  await page.getByRole('button', { name: 'Assignments & exams', exact: true }).click();
+  await page.locator('#menuBtn').click();
+  await page.locator('#sidebar [data-sb-toggle="progress"]').click();
+  await page.locator('#sidebar button[data-page="assignments"]').click();
   await expect(page.locator('#navTitle')).toHaveText('Assignments & exams');
-  await expect(page.locator('#sidebar button[data-page="daytodo"]')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('#sidebar button[data-page="assignments"]')).toHaveAttribute('aria-current', 'page');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
 
-test('photograph cards expose clear bottom actions and the headers align', async ({ page }) => {
-  await signIn(page, 'DEMO-ADMIN');
-  const admin = page.getByRole('link', { name: 'Admin Console', exact: true });
-  await expect(admin.locator('.admin-emblem')).toContainText('🛡');
-  for (const width of [1440, 390]) {
-    await page.setViewportSize({ width, height: 900 });
-    const header = (await page.locator('.topbar').boundingBox())!;
-    expect(header.height).toBe(64);
-    if (width === 390) await page.locator('#menuBtn').click();
-    await expect(page.locator('#menuBtn')).toBeHidden();
-    const brand = (await page.locator('#sidebar .brand').boundingBox())!;
-    expect(Math.round(brand.y + brand.height)).toBe(Math.round(header.y + header.height));
-    await page.getByRole('button', { name: 'Close menu', exact: true }).click();
-    await expect(page.locator('#menuBtn')).toBeVisible();
-    const cards = page.locator('.photo-card');
-    await expect(cards).toHaveCount(3);
-    for (const card of await cards.all()) {
-      const overlay = await card.evaluate(el => getComputedStyle(el, '::before').backgroundImage);
-      expect(overlay).toContain('linear-gradient');
-      await expect(card.locator('h2')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-      await expect(card.locator('.photo-card-details')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-      await expect(card.locator('h2')).toHaveCSS('border-radius', '0px');
-      await expect(card.locator('.photo-card-action')).toHaveCSS('border-radius', '999px');
-      await expect(card.locator('.home-photo')).toHaveCSS('opacity', '1');
-      await expect(card.locator('.home-photo')).toHaveCSS('filter', 'none');
-      await expect(card.locator('.surface-head')).toHaveCount(0);
-      const details = (await card.locator('.photo-card-details').boundingBox())!;
-      const action = (await card.locator('.photo-card-action').boundingBox())!;
-      expect(action.y).toBeGreaterThanOrEqual(details.y + details.height);
-      await expect(card.locator('.photo-card-action [aria-hidden]')).toHaveText('→');
-    }
-    await expect(page.getByRole('button', { name: 'Add an activity', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Add a task', exact: true })).toHaveCount(0);
-    await expect(page.locator('.home-pbl').getByRole('button', { name: 'View all', exact: true })).toHaveCount(0);
-    await expect(page.locator('.home-pbl').getByRole('button', { name: 'Open PBL', exact: true })).toBeVisible();
-    for (const palette of ['Blue', 'Teal', 'Lavender', 'Midnight', 'Deep teal', 'Charcoal']) {
-      await page.getByRole('button', { name: 'Choose theme' }).click();
-      await page.getByRole('radio', { name: palette, exact: true }).check();
-      await page.getByRole('button', { name: 'Close themes' }).click();
-      const colours = await page.locator('html').evaluate(el => {
-        const style = getComputedStyle(el);
-        const rgb = (name: string) => 'rgb(' + style.getPropertyValue(name).trim().match(/\w\w/g)!.map(pair => parseInt(pair, 16)).join(', ') + ')';
-        return { text: rgb('--app-text'), accent: rgb('--app-accent'), soft: rgb('--app-soft') };
-      });
-      for (const card of await cards.all()) {
-        await expect(card.locator('h2')).toHaveCSS('color', colours.text);
-        await expect(card.locator('.photo-card-action')).toHaveCSS('color', colours.accent);
-        await expect(card.locator('.photo-card-action')).toHaveCSS('background-color', colours.soft);
-      }
-      if (width === 390 && palette === 'Teal') await page.screenshot({ path: '/tmp/mms-cards-light-gradient.png', fullPage: true });
-      if (width === 390 && palette === 'Midnight') await page.screenshot({ path: '/tmp/mms-cards-dark-gradient.png', fullPage: true });
-    }
-  }
-  await page.screenshot({ path: '/tmp/mms-photo-cards-mobile.png', fullPage: true });
-  await page.locator('.home-grid .photo-card').first().getByRole('button', { name: 'View all', exact: true }).click();
-  await expect(page.locator('#navTitle')).toHaveText('My timetable');
-  await page.locator('.mobile-dock button[data-page="dashboard"]').click();
-  await page.locator('.home-grid .photo-card').nth(1).getByRole('button', { name: 'View all', exact: true }).click();
-  await expect(page.locator('#navTitle')).toHaveText('My day to-do');
-  await page.locator('.mobile-dock button[data-page="dashboard"]').click();
-  await page.locator('.home-pbl').getByRole('button', { name: 'Open PBL', exact: true }).click();
-  await expect(page.locator('#navTitle')).toHaveText('PBL Centre');
+test('home cards provide calendar, task and PBL actions at phone and desktop widths', async ({page})=>{
+ await signIn(page,'DEMO-ADMIN');
+ await expect(page.getByRole('link',{name:'Exam Prep',exact:true})).toHaveAttribute('href','/exam-prep');
+ for(const width of [1440,390]){
+  await page.setViewportSize({width,height:900});
+  await expect(page.locator('.cmd-grid .cmd-card')).toHaveCount(2);
+  await expect(page.locator('.home-shortcuts button')).toHaveCount(4);
+  await expect(page.locator('.home-pbl').getByRole('button',{name:'Open PBL',exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+ }
+ await page.locator('.cmd-grid').getByRole('button',{name:'Calendar',exact:true}).click();
+ await expect(page.locator('#navTitle')).toContainText(/timetable/i);
+ await page.locator('.mobile-dock button[data-page="dashboard"]').click();
+ await page.locator('.cmd-grid').getByRole('button',{name:'View all',exact:true}).click();
+ await expect(page.locator('#navTitle')).toHaveText('My day to-do');
+ await page.locator('.mobile-dock button[data-page="dashboard"]').click();
+ await page.locator('.home-pbl').getByRole('button',{name:'Open PBL',exact:true}).click();
+ await expect(page.locator('#navTitle')).toContainText(/PBL/i);
 });

@@ -13,9 +13,9 @@ const config: NextConfig = {
       allowedOrigins: ['*.run.app', 'localhost:3000', '127.0.0.1:3000'],
     },
   },
-  serverExternalPackages: ['@electric-sql/pglite', '@node-rs/argon2', 'pg'],
+  serverExternalPackages: ['@electric-sql/pglite', '@node-rs/argon2', 'pg', 'pdf-parse'],
   outputFileTracingIncludes: {
-    '/*': ['./db/*.sql'],
+    '/*': ['./db/*.sql', './node_modules/pdf-parse/dist/worker/**/*', './node_modules/@napi-rs/canvas*/**/*'],
     '/planner': ['./reference/original/index.html', './lib/planner-polish.css', './lib/planner-home.css', './lib/planner-home.js', './lib/planner-theme.js', './lib/planner-checkin.js'],
     '/planner/*': ['./reference/original/*.png', './reference/original/icon.svg', './reference/original/manifest.webmanifest'],
   },

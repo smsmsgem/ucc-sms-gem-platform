@@ -81,3 +81,7 @@ The first-login check-in now uses the active palette and a compact 440px dialog.
 
 The agenda, attention and PBL cards use full-colour photographs with a lighter gradient based on the selected palette. Headings and card text are unboxed; only the bottom action buttons use themed pills. Dark palettes retain the approved 92%/78%/18% gradient. Light palettes keep a soft reading area on the left and fade to fully transparent at 86% of the card width, leaving the right-hand photo clear. Agenda and attention each end with View all →; their add controls are removed from Home. PBL has one Open PBL → link instead of the duplicated top link, with role briefings retained when a meeting is scheduled. The theme control uses a palette symbol. App and sidebar headers share a 64px baseline. The hamburger is hidden whenever the sidebar is expanded; its close control restores the hamburger. Admin Console has a shield emoji, hidden from its accessible name. No storage or database changes.
 
+
+### MCQ Exam Prep
+
+A server-persisted Exam Prep workspace now offers Practice, Practice Exams and Live Assessments. Admin Console contains reviewed Word/PDF/text imports, versioned Question Bank authoring and publication, practice eligibility, live scheduling, fixed question sets, closure, manual result release and aggregate reports. Current sign-in, cohort scope and the original planner remain in use. See `docs/exam-prep.md` for document format, timing, privacy, migration and rollback details. Theory and OSCE are outside this release at the owner's request.
