@@ -72,6 +72,16 @@ test("admin import review → practice → timed exam → controlled live assess
     ).toBeVisible();
   }
   await page.goto("/admin/question-bank");
+  await page.getByLabel("Course", { exact: true }).first().selectOption({ label: "Fictional MCQ Foundations" });
+  await page.getByLabel("Or paste question text").fill(
+    "1. Is four even?\nA. Yes\nB. No\nAnswer: A\n\n2. Is four even?\nA. Yes\nB. No",
+  );
+  await page.getByRole("button", { name: "Preview import" }).click();
+  await expect(page.getByRole("heading", { name: "Review Pasted questions" })).toBeVisible();
+  await expect(page.getByText(/Repeated in this import/)).toHaveCount(2);
+  await expect(page.getByText(/Question 2 · Needs correction/)).toBeVisible();
+
+  await page.goto("/admin/question-bank");
   await page
     .getByLabel("Course", { exact: true })
     .first()

@@ -173,7 +173,7 @@ export function Runner({
   }
   return (
     <>
-      <div className="exam-actions">
+      <div className="exam-actions exam-session-bar">
         <p>
           Question {index + 1} of {questions.length} ·{" "}
           {Object.keys(answers).length} answered
@@ -188,6 +188,7 @@ export function Runner({
       <p role="status" aria-live="polite">
         {status}
       </p>
+      <div className="exam-runner-layout">
       <article className="exam-card">
         <h2 className="exam-review">{q.stem}</h2>
         <fieldset disabled={busy || remaining === 0 || !!feedback[q.id]}>
@@ -252,6 +253,9 @@ export function Runner({
           )}
         </div>
       </article>
+      <aside className="exam-card exam-question-panel">
+        <h2>Question navigator</h2>
+        <p className="exam-meta">{questions.length - Object.keys(answers).length} unanswered · {flags.length} flagged</p>
       <nav className="exam-grid" aria-label="Questions">
         {questions.map((item, i) => (
           <button
@@ -270,6 +274,8 @@ export function Runner({
           </button>
         ))}
       </nav>
+      </aside>
+      </div>
       <div className="exam-actions">
         <button disabled={index === 0} onClick={() => setIndex((i) => i - 1)}>
           Previous
