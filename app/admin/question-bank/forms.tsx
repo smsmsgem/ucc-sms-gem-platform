@@ -2,7 +2,7 @@
 import { useActionState } from "react";
 import { importQuestions, saveQuestion } from "./actions";
 import type { DraftQuestion } from "../../../lib/mcq";
-export type Course = { id: string; name: string };
+export type Course = { id: string; name: string; module: string };
 export function ImportForm({ courses }: { courses: Course[] }) {
   const [state, action, pending] = useActionState(importQuestions, {});
   return (
@@ -10,10 +10,12 @@ export function ImportForm({ courses }: { courses: Course[] }) {
       <label>
         Course
         <select aria-label="Course" name="course" required>
-          {courses.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
+          {[...new Set(courses.map(c => c.module))].sort().map(module => (
+            <optgroup key={module} label={module}>
+              {courses.filter(c => c.module === module).map(c => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </optgroup>
           ))}
         </select>
       </label>
@@ -65,10 +67,12 @@ export function QuestionForm({
           defaultValue={course}
           required
         >
-          {courses.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
+          {[...new Set(courses.map(c => c.module))].sort().map(module => (
+            <optgroup key={module} label={module}>
+              {courses.filter(c => c.module === module).map(c => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </optgroup>
           ))}
         </select>
       </label>

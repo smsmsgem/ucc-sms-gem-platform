@@ -230,9 +230,7 @@ test("admin import review → practice → timed exam → controlled live assess
   await second.goto(live);
   await expect(second.getByLabel("B. Four", { exact: true })).toBeChecked();
   await second.goto("/exam-prep?tab=live");
-  await second
-    .getByRole("button", { name: "Start or resume assessment" })
-    .click();
+  await second.getByRole("link", {name:"Resume assessment",exact:true}).click();
   await expect(second).toHaveURL(live);
   student.once("dialog", (d) => d.accept());
   await student.getByRole("button", { name: "Submit session" }).click();
@@ -240,12 +238,7 @@ test("admin import review → practice → timed exam → controlled live assess
     student.getByRole("heading", { name: "Session submitted" }),
   ).toBeVisible();
   await second.goto("/exam-prep?tab=live");
-  await second
-    .getByRole("button", { name: "Start or resume assessment" })
-    .click();
-  await expect(second.locator('p[role="alert"]')).toContainText(
-    "used all allowed attempts",
-  );
+  await expect(second.getByText("All attempts used", {exact:true})).toBeVisible();
   expect(await student.content()).not.toContain("FICTIONAL PRIVATE RATIONALE");
   await student.reload();
   await expect(

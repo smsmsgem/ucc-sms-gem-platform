@@ -174,3 +174,35 @@ body:has(.exam) .shell > .sidebar,
 body:has(.exam) .mobile-menu nav {
   background: var(--app-surface, #fff);
 }
+
+.exam-module-picker {
+  margin-top: 1.25rem;
+  min-width: 0;
+}
+.exam-module-picker legend {
+  font-weight: 700;
+  margin-bottom: .6rem;
+}
+.exam-module-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: .75rem;
+}
+.exam .exam-module-grid button {
+  display: grid;
+  justify-content: stretch;
+  gap: .35rem;
+  text-align: left;
+  background: var(--app-surface, #fff);
+  color: var(--ink);
+  border-color: var(--line);
+  overflow-wrap: anywhere;
+}
+.exam .exam-module-grid button[aria-pressed="true"] {
+  background: var(--soft);
+  border-color: var(--accent);
+}
+.exam-module-grid span {
+  color: var(--muted);
+  font-size: .875rem;
+}
