@@ -101,6 +101,7 @@ test("admin import review → practice → timed exam → controlled live assess
   const student = await browser.newPage();
   await login(student, "DEMO-PBL");
   await student.goto("/exam-prep");
+  await student.getByRole("button", { name: /^Exam preparation/ }).click();
   await student
     .getByLabel("Course", { exact: true })
     .selectOption({ label: "Fictional MCQ Foundations" });
@@ -148,6 +149,7 @@ test("admin import review → practice → timed exam → controlled live assess
   await other.goto("/admin/question-bank");
   await expect(other).toHaveURL(/\/planner$/);
   await student.goto("/exam-prep?tab=exams");
+  await student.getByRole("button", { name: /^Exam preparation/ }).click();
   await student
     .getByLabel("Course", { exact: true })
     .selectOption({ label: "Fictional MCQ Foundations" });
@@ -281,6 +283,7 @@ test("server deadline finalizes an unanswered timed exam", async ({ page }) => {
   test.setTimeout(90000);
   await login(page, "DEMO-PEER");
   await page.goto("/exam-prep?tab=exams");
+  await page.getByRole("button", { name: /^Exam preparation/ }).click();
   await page
     .getByLabel("Course", { exact: true })
     .selectOption({ label: "Fictional MCQ Foundations" });
