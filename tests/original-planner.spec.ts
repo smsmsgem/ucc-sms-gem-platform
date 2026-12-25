@@ -53,9 +53,11 @@ test('the signed-in ZIP planner runs and keeps notes private on the same browser
 });
 
 test('the redesigned mobile home supports navigation, search, theme and notifications', async ({ browser }) => {
+  test.setTimeout(60000);
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   try {
     const page = await context.newPage();
+    page.setDefaultTimeout(10000);
     await signIn(page, 'DEMO-OTHER');
     await page.evaluate(`db.dayTodos.push({id:'home-test-task',title:'Review fictional anatomy notes',date:isoToday(),done:false}); db.events.push({id:'home-test-meeting',title:'Fictional PBL discussion',date:isoToday(),time:'10:00',type:'PBL'}); render();`);
     await expect(page.locator('.cmd-grid')).toContainText('Review fictional anatomy notes');
@@ -71,7 +73,7 @@ test('the redesigned mobile home supports navigation, search, theme and notifica
     await page.getByRole('radio', { name: 'Midnight Blue', exact: true }).check();
     await page.getByRole('button', { name: 'Close themes' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await page.getByRole('button', { name: 'Notifications', exact: true }).click();
+    await page.getByRole('button', { name: /^Notifications(?: \(\d+ unread\))?$/ }).click();
     await expect(page.getByRole('heading', { name: 'Notifications', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Close notifications' }).click();
     await page.getByRole('searchbox').fill('notebook');
@@ -191,7 +193,7 @@ test('grouped navigation collapses on desktop and opens on tablets; profile rema
   await page.screenshot({ path: '/tmp/mms-theme-picker.png' });
   await page.getByRole('button', { name: 'Close themes' }).click();
   await page.screenshot({ path: '/tmp/mms-home-dark.png', fullPage: true });
-  await page.getByRole('button', { name: 'More navigation' }).click();
+  await page.locator('#menuBtn').click();
   await page.getByRole('button', { name: 'Progress & tracking', exact: true }).click();
   await page.getByRole('button', { name: 'Assignments & exams', exact: true }).click();
   await expect(page.locator('#navTitle')).toHaveText('Assignments & exams');

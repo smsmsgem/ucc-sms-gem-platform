@@ -77,7 +77,7 @@ test('manual review is cohort-scoped and privileged invitations are private', as
   await admin.getByRole('link', { name: 'Admin Console' }).click();
   await admin.getByRole('button', {name:'Toggle menu',exact:true}).click();
   await admin.getByRole('link', { name: 'Student roster', exact: true }).click();
-  await expect(admin.getByText('Platform administration')).toBeVisible();
+  await expect(admin.getByText('Platform administration', {exact:true})).toBeVisible();
   await admin.getByRole('button', { name: 'Approve Fictional Manual Student' }).click();
   await expect(admin.getByRole('row', { name: /Fictional Manual Student/ })).toContainText('Active');
   await page.reload();
@@ -96,7 +96,7 @@ test('manual review is cohort-scoped and privileged invitations are private', as
   await admin.getByRole('link', { name: 'Admin Console' }).click();
   await admin.getByRole('button', {name:'Toggle menu',exact:true}).click();
   await admin.getByRole('link', { name: 'Student roster', exact: true }).click();
-  await expect(admin.getByText('Platform administration')).toBeVisible();
+  await expect(admin.getByText('Platform administration', {exact:true})).toBeVisible();
   await admin.getByRole('button',{name:'Toggle menu',exact:true}).click();
   await admin.getByRole('link', { name: 'Student Workspace' }).click();
   await expect(admin).toHaveURL(/\/planner$/);
