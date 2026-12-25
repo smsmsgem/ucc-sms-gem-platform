@@ -216,15 +216,16 @@ a.admin-row-title:hover { color: var(--accent); text-decoration: underline; text
 .adm-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 38;
-  background: rgba(7, 17, 32, .45);
+  z-index: 55;
+  background: rgba(7, 17, 32, .46);
   backdrop-filter: blur(4px);
 }
 .adm-sidebar {
   position: sticky;
   top: 0;
   height: 100dvh;
-  width: 260px;
+  width: 266px;
+  max-width: 85vw;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -232,11 +233,13 @@ a.admin-row-title:hover { color: var(--accent); text-decoration: underline; text
   background: var(--app-surface);
   border-right: 1px solid var(--app-line);
   overflow-y: auto;
-  z-index: 40;
-  transition: width .2s ease, transform .2s ease;
+  z-index: 60;
+  transition: transform .22s ease, visibility .22s ease;
 }
-.adm-layout.is-collapsed .adm-sidebar {
-  display: none;
+@media (min-width: 1025px) {
+  .adm-layout.is-collapsed .adm-sidebar {
+    display: none;
+  }
 }
 .adm-brand {
   display: flex;
@@ -465,9 +468,6 @@ html[data-theme="dark"] .adm-layout.is-dashboard .adm-main-wrap {
 .adm-layout.is-dashboard .adm-top-circle:hover {
   background: rgba(255, 255, 255, .28);
   color: #ffffff;
-}
-.adm-menu-btn.is-desktop-hidden {
-  display: none;
 }
 .adm-bell-badge {
   position: absolute;
@@ -1814,15 +1814,19 @@ html[data-theme="dark"] .adm-field-msg.is-ok {
     left: 0;
     top: 0;
     bottom: 0;
+    width: 276px;
+    max-width: 86vw;
     transform: translateX(-104%);
-    box-shadow: 0 24px 64px rgba(7, 20, 36, .25);
+    visibility: hidden;
+    pointer-events: none;
+    box-shadow: 0 24px 64px rgba(7, 20, 36, .28);
+    z-index: 60;
   }
   .adm-sidebar.is-open {
     transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
     display: flex;
-  }
-  .adm-menu-btn.is-desktop-hidden {
-    display: grid;
   }
   .adm-topbar {
     padding: 10px 18px;
@@ -1845,28 +1849,38 @@ html[data-theme="dark"] .adm-field-msg.is-ok {
     bottom: calc(14px + env(safe-area-inset-bottom));
     transform: translateX(-50%);
     width: calc(100% - 28px);
-    max-width: 460px;
+    max-width: 480px;
     gap: 4px;
     padding: 7px;
     border-radius: 22px;
     background: var(--app-surface);
     border: 1px solid var(--app-line);
     box-shadow: 0 10px 30px rgba(15, 23, 42, .16);
-    z-index: 32;
+    z-index: 40;
   }
   .adm-dock-item {
     flex: 1;
     min-width: 0;
     min-height: 50px;
+    padding: 4px 2px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 4px;
+    border: 0;
     border-radius: 15px;
+    background: transparent;
     text-decoration: none;
     color: var(--app-muted);
+    font: inherit;
     font-weight: 650;
+    box-shadow: none;
+    cursor: pointer;
+  }
+  .adm-dock-item:hover {
+    background: var(--app-soft);
+    color: var(--app-text);
   }
   .adm-dock-item small {
     font-size: 10.5px;
@@ -1914,6 +1928,10 @@ html[data-theme="dark"] .adm-field-msg.is-ok {
   .adm-tile,
   .adm-top-circle {
     transition: none !important;
+  }
+  .adm-nav-item,
+  .adm-kpi,
+  .adm-tile {
     transform: none !important;
   }
 }

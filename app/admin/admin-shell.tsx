@@ -84,24 +84,28 @@ export function AdminShell({
   const router = useRouter();
 
   const isDashboard = pathname === '/admin';
-  const isOpsRoute = OPERATIONS_NAV.some(item => pathname.startsWith(item.href));
 
   const paletteKey = useSyncExternalStore(subscribePalette, readStoredPalette, getServerPalette);
-  const [mobileDrawerPath, setMobileDrawerPath] = useState<string | null>(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [opsOverride, setOpsOverride] = useState<boolean | null>(null);
+  const [opsOpen, setOpsOpen] = useState(true);
   const [themeModalOpen, setThemeModalOpen] = useState(false);
   const [notifModalOpen, setNotifModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
 
-  const sidebarOpenMobile = mobileDrawerPath === pathname;
-  const opsOpen = opsOverride ?? isOpsRoute;
-
   useEffect(() => {
     applyPaletteToDocument(paletteKey);
   }, [paletteKey]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.body.style.overflow = mobileOpen ? 'hidden' : '';
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [mobileOpen]);
 
   useEffect(() => {
     const onDocClick = (event: MouseEvent) => {
@@ -111,7 +115,7 @@ export function AdminShell({
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setMobileDrawerPath(null);
+        setMobileOpen(false);
         setThemeModalOpen(false);
         setNotifModalOpen(false);
         setSearchFocused(false);
@@ -151,21 +155,26 @@ export function AdminShell({
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 
+  const isMobileViewport = () =>
+    typeof window !== 'undefined' && window.matchMedia('(max-width: 1024px)').matches;
+
   const toggleMenu = () => {
-    if (typeof window !== 'undefined' && window.innerWidth <= 1024) {
-      setMobileDrawerPath(prev => (prev === pathname ? null : pathname));
+    if (isMobileViewport()) {
+      setMobileOpen(prev => !prev);
     } else {
       setSidebarCollapsed(prev => !prev);
     }
   };
 
   const closeSidebarControl = () => {
-    if (typeof window !== 'undefined' && window.innerWidth <= 1024) {
-      setMobileDrawerPath(null);
+    if (isMobileViewport()) {
+      setMobileOpen(false);
     } else {
       setSidebarCollapsed(true);
     }
   };
+
+  const closeMobileDrawer = () => setMobileOpen(false);
 
   return (
     <div
@@ -174,21 +183,23 @@ export function AdminShell({
     >
       <a className="skip" href="#admin-main">Skip to content</a>
 
-      {sidebarOpenMobile && (
+      {mobileOpen && (
         <div
           className="adm-backdrop"
           aria-hidden="true"
-          onClick={() => setMobileDrawerPath(null)}
+          onClick={closeMobileDrawer}
         />
       )}
 
       <aside
         id="adminSidebar"
-        className={`adm-sidebar${sidebarOpenMobile ? ' is-open' : ''}`}
+        className={`adm-sidebar${mobileOpen ? ' is-open' : ''}`}
         aria-label="Admin Console navigation"
       >
         <div className="adm-brand">
-          <Link href="/admin" className="adm-brand-title">My Medical School</Link>
+          <Link href="/admin" className="adm-brand-title" onClick={closeMobileDrawer}>
+            My Medical School
+          </Link>
           <button
             type="button"
             className="adm-icon-btn adm-sidebar-close"
@@ -218,6 +229,7 @@ export function AdminShell({
                   href={item.href}
                   className={`adm-nav-item${active ? ' is-active' : ''}`}
                   aria-current={active ? 'page' : undefined}
+                  onClick={closeMobileDrawer}
                 >
                   <Icon size={18} aria-hidden />
                   <span className="adm-nav-text">{item.label}</span>
@@ -237,7 +249,7 @@ export function AdminShell({
             <button
               type="button"
               className="adm-group-toggle"
-              onClick={() => setOpsOverride(!opsOpen)}
+              onClick={() => setOpsOpen(prev => !prev)}
               aria-expanded={opsOpen}
             >
               <span>Academic operations</span>
@@ -254,6 +266,7 @@ export function AdminShell({
                       href={item.href}
                       className={`adm-nav-item${active ? ' is-active' : ''}`}
                       aria-current={active ? 'page' : undefined}
+                      onClick={closeMobileDrawer}
                     >
                       <Icon size={18} aria-hidden />
                       <span className="adm-nav-text">{item.label}</span>
@@ -266,7 +279,7 @@ export function AdminShell({
         </nav>
 
         <div className="adm-sidebar-foot">
-          <Link href="/planner" className="adm-nav-item">
+          <Link href="/planner" className="adm-nav-item" onClick={closeMobileDrawer}>
             <ArrowLeft size={18} aria-hidden />
             <span className="adm-nav-text">Student Workspace</span>
           </Link>
@@ -284,11 +297,11 @@ export function AdminShell({
           <div className="adm-top-left">
             <button
               type="button"
-              className={`adm-top-circle adm-menu-btn${!sidebarCollapsed ? ' is-desktop-hidden' : ''}`}
+              className="adm-top-circle adm-menu-btn"
               onClick={toggleMenu}
-              aria-label="Open menu"
+              aria-label={mobileOpen ? 'Close menu' : 'Toggle menu'}
               aria-controls="adminSidebar"
-              aria-expanded={sidebarOpenMobile || !sidebarCollapsed}
+              aria-expanded={mobileOpen || !sidebarCollapsed}
             >
               <Menu size={19} aria-hidden />
             </button>
@@ -381,7 +394,7 @@ export function AdminShell({
       <nav className="adm-mobile-dock" aria-label="Admin mobile navigation">
         {PRIMARY_NAV.map(item => {
           const Icon = item.icon;
-          const active = isActive(item.href);
+          const active = !mobileOpen && isActive(item.href);
           const shortLabel = item.label === 'Roles & Permissions' ? 'Roles' : item.label === 'Notifications' ? 'Notices' : item.label;
           return (
             <Link
@@ -389,12 +402,23 @@ export function AdminShell({
               href={item.href}
               className={`adm-dock-item${active ? ' is-active' : ''}`}
               aria-current={active ? 'page' : undefined}
+              onClick={closeMobileDrawer}
             >
               <Icon size={20} aria-hidden />
               <small>{shortLabel}</small>
             </Link>
           );
         })}
+        <button
+          type="button"
+          className={`adm-dock-item adm-dock-btn${mobileOpen ? ' is-active' : ''}`}
+          onClick={() => setMobileOpen(prev => !prev)}
+          aria-controls="adminSidebar"
+          aria-expanded={mobileOpen}
+        >
+          <Menu size={20} aria-hidden />
+          <small>Menu</small>
+        </button>
       </nav>
 
       {/* Theme Picker Modal (exact match with workspace 8 themes) */}
