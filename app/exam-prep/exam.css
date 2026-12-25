@@ -206,3 +206,23 @@ body:has(.exam) .mobile-menu nav {
   color: var(--muted);
   font-size: .875rem;
 }
+
+.exam-runner-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+.exam-runner-layout > .exam-card { margin: 0; }
+.exam-question-panel .exam-grid { margin-top: .75rem; }
+.exam-session-bar {
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding: .5rem 0;
+}
+@media (min-width: 980px) {
+  .exam-runner-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem);
+  }
+}

@@ -21,8 +21,9 @@ export function ImportForm({ courses }: { courses: Course[] }) {
       </label>
       <label>
         Question document
-        <input type="file" name="file" accept=".docx,.pdf,.txt" required />
+        <input type="file" name="file" accept=".docx,.pdf,.txt" />
       </label>
+      <label>Or paste question text<textarea name="pastedQuestions" maxLength={400000} rows={5} /></label>
       <p>
         Word, PDF or UTF-8 text · up to 3 MB and 200 questions. Scanned PDFs
         need OCR.

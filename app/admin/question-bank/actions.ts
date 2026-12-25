@@ -29,41 +29,49 @@ export async function importQuestions(
   const { admin, course } = await allowedCourse(id.data);
   if (!course) return { error: "This course is unavailable." };
   const file = form.get("file");
-  if (!(file instanceof File) || !file.size || file.size > 3_000_000)
-    return { error: "Choose a Word, PDF or text file up to 3 MB." };
-  const bytes = Buffer.from(await file.arrayBuffer());
-  const extension = file.name.toLowerCase().split(".").pop();
-  let text: string;
-  try {
-    if (extension === "docx" && bytes[0] === 80 && bytes[1] === 75) {
-      text = (await mammoth.extractRawText({ buffer: bytes })).value;
-    } else if (
-      extension === "pdf" &&
-      bytes.subarray(0, 5).toString() === "%PDF-"
-    ) {
-      const { PDFParse } = await import("pdf-parse");
-      const { getData } = await import("pdf-parse/worker");
-      PDFParse.setWorker(getData());
-      const parser = new PDFParse({ data: bytes });
-      try {
-        text = (await parser.getText()).text;
-      } finally {
-        await parser.destroy();
-      }
-    } else if (extension === "txt" && !bytes.includes(0)) {
-      text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-    } else
+  const pasted = String(form.get("pastedQuestions") ?? "").trim();
+  if (pasted && file instanceof File && file.size) {
+    return { error: "Choose one source: upload a document or paste question text." };
+  }
+  let text = pasted;
+  let source = "Pasted questions";
+  if (!pasted) {
+    if (!(file instanceof File) || !file.size || file.size > 3_000_000)
+      return { error: "Choose a Word, PDF or text file up to 3 MB." };
+    const bytes = Buffer.from(await file.arrayBuffer());
+    const extension = file.name.toLowerCase().split(".").pop();
+    try {
+      if (extension === "docx" && bytes[0] === 80 && bytes[1] === 75) {
+        text = (await mammoth.extractRawText({ buffer: bytes })).value;
+      } else if (
+        extension === "pdf" &&
+        bytes.subarray(0, 5).toString() === "%PDF-"
+      ) {
+        const { PDFParse } = await import("pdf-parse");
+        const { getData } = await import("pdf-parse/worker");
+        PDFParse.setWorker(getData());
+        const parser = new PDFParse({ data: bytes });
+        try {
+          text = (await parser.getText()).text;
+        } finally {
+          await parser.destroy();
+        }
+      } else if (extension === "txt" && !bytes.includes(0)) {
+        text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      } else
+        return {
+          error:
+            extension === "doc"
+              ? "Save this Word document as .docx and upload it again."
+              : "Use a .docx, .pdf or UTF-8 .txt file.",
+        };
+    } catch {
       return {
         error:
-          extension === "doc"
-            ? "Save this Word document as .docx and upload it again."
-            : "Use a .docx, .pdf or UTF-8 .txt file.",
+          "This document could not be read. Try exporting it again or use a text document.",
       };
-  } catch {
-    return {
-      error:
-        "This document could not be read. Try exporting it again or use a text document.",
-    };
+    }
+    source = file.name.slice(0, 160);
   }
   if (text.trim().length < 10)
     return {
@@ -85,7 +93,7 @@ export async function importQuestions(
     [
       admin.id,
       course.id,
-      file.name.slice(0, 160),
+      source,
       text,
       JSON.stringify(drafts),
     ],
