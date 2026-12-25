@@ -22,7 +22,7 @@ export async function plannerHtml(account: { namespace: string; name: string; ad
     throw new Error('The original planner archive has changed. Review the authenticated adapter.');
   }
   const accountLinks = `<nav class="nav legacy-account" aria-label="Account">
-    ${account.admin ? '<a class="legacy-account-link" href="/admin/roster">Admin Console</a>' : ''}
+    ${account.admin ? '<a class="legacy-account-link" href="/admin">Admin Console</a>' : ''}
     <form action="/planner/sign-out" method="post" id="legacy-sign-out"><button type="submit">Sign out</button></form>
   </nav>`;
   const bootSkeleton = `<div id="plannerBootSkeleton" class="planner-boot-skeleton" role="status" aria-label="Loading workspace"><div class="boot-sidebar" aria-hidden="true"><div class="boot-bar boot-brand"></div><div class="boot-bar boot-nav"></div><div class="boot-bar boot-nav"></div><div class="boot-bar boot-nav"></div><div class="boot-bar boot-nav short"></div></div><div class="boot-main"><div class="boot-topbar"><div class="boot-circle boot-menu-circle"></div><div class="boot-pill boot-search"></div><div class="boot-top-right"><div class="boot-circle"></div><div class="boot-circle"></div></div></div><div class="boot-content"><div class="boot-hero"><div class="boot-bar boot-salute"></div><div class="boot-bar boot-title"></div><div class="boot-bar boot-sub"></div></div><div class="boot-inspiration"><div class="boot-bar boot-insp-pill"></div><div class="boot-insp-copy"><div class="boot-bar boot-insp-title"></div><div class="boot-bar boot-insp-line"></div></div></div><div class="boot-word-bar"></div><div class="boot-cmd-grid"><div class="boot-surface"><div class="boot-bar boot-card-h"></div><div class="boot-bar boot-line"></div><div class="boot-bar boot-line short"></div></div><div class="boot-surface"><div class="boot-bar boot-card-h"></div><div class="boot-bar boot-line"></div><div class="boot-bar boot-line short"></div></div></div><div class="boot-pbl-surface"><div class="boot-pbl-head"><div class="boot-bar boot-card-h"></div></div><div class="boot-pbl-cols"><div class="boot-pbl-col"><div class="boot-bar boot-line"></div><div class="boot-bar boot-line short"></div></div><div class="boot-pbl-col"><div class="boot-bar boot-line"></div><div class="boot-bar boot-line short"></div></div></div></div><div class="boot-workspace"><div class="boot-section-head"><div class="boot-bar boot-sec-title"></div><div class="boot-bar boot-sec-link"></div></div><div class="boot-ws-row"><div class="boot-ws-card"></div><div class="boot-ws-card"></div><div class="boot-ws-card"></div><div class="boot-ws-card"></div></div></div></div><div class="boot-dock" aria-hidden="true"><div class="boot-dock-pill"></div><div class="boot-dock-pill"></div><div class="boot-dock-pill"></div><div class="boot-dock-pill"></div><div class="boot-dock-pill"></div></div></div></div>`;
@@ -46,7 +46,7 @@ export async function plannerHtml(account: { namespace: string; name: string; ad
       root.classList.add('planner-booting');
       let key = 'pink';
       try {
-        const saved = plannerStorage.getItem(plannerPrefix + 'palette');
+        const saved = plannerStorage.getItem(plannerPrefix + 'palette') || plannerStorage.getItem('mms-palette');
         if (saved && Object.hasOwn(plannerPalettes, saved)) key = saved;
       } catch {}
       const palette = plannerPalettes[key];

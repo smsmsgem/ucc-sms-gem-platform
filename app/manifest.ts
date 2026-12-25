@@ -2,8 +2,8 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name:'Saint Alice',
-    short_name:'Saint Alice',
+    name:'My Medical School',
+    short_name:'My Medical School',
     start_url:'/',
     scope:'/',
     display:'standalone',

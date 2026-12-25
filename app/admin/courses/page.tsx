@@ -2,8 +2,6 @@ import Link from 'next/link';
 import { query } from '../../../lib/db';
 import { requireRole } from '../../../lib/session';
 import { CourseForm } from '../../courses/forms';
-import { Shell } from '../../shell';
-import { AdminNav } from '../admin-nav';
 
 export default async function CourseAdministration() {
   const admin = await requireRole('admin');
@@ -17,39 +15,42 @@ export default async function CourseAdministration() {
   ]);
   const moduleCount = new Set(courses.map(c => c.module)).size;
 
-  return <Shell role={admin.role} consolePage>
-    <header className="admin-header">
-      <div>
-        <p className="eyebrow">{admin.role === 'super_admin' ? 'Platform administration' : `${admin.cohort_name} administration`}</p>
-        <h1>Class courses</h1>
-        <p className="admin-subtitle">Organise modules and open any course to upload or publish study materials.</p>
-      </div>
-    </header>
-    <AdminNav active="/admin/courses" />
-    <div className="admin-stats" aria-label="Courses summary">
-      <div className="admin-stat is-accent"><b>{courses.length}</b><span>Courses</span></div>
-      <div className="admin-stat"><b>{moduleCount}</b><span>Modules</span></div>
-      <div className="admin-stat"><b>{cohorts.length}</b><span>Cohorts</span></div>
-    </div>
-    <div className="workspace-grid">
-      <section className="panel admin-card">
-        <div className="admin-card-head">
-          <h2>Courses by cohort</h2>
-          <span className="admin-count">{courses.length}</span>
+  return (
+    <div className="adm-page">
+      <header className="adm-page-header">
+        <div>
+          <p className="adm-eyebrow">{admin.role === 'super_admin' ? 'Platform administration' : `${admin.cohort_name} administration`}</p>
+          <h1>Class courses</h1>
+          <p className="adm-subtitle">Organise modules and open any course to upload or publish study materials.</p>
         </div>
-        {courses.length ? <ul className="admin-row-list">{courses.map(course => <li key={course.id} className="admin-row">
-          <div className="admin-row-main">
-            <Link className="admin-row-title" href={`/courses/${course.id}`}>{course.name}</Link>
-            <span className="admin-row-meta">{course.module} · {course.cohort}</span>
+      </header>
+      <div className="adm-kpi-strip adm-kpi-strip-3" aria-label="Courses summary">
+        <div className="adm-kpi is-accent"><b>{courses.length}</b><span>Courses</span></div>
+        <div className="adm-kpi"><b>{moduleCount}</b><span>Modules</span></div>
+        <div className="adm-kpi"><b>{cohorts.length}</b><span>Cohorts</span></div>
+      </div>
+      <div className="adm-two-col">
+        <section className="adm-card">
+          <div className="adm-card-head">
+            <div className="adm-card-title-row">
+              <h2>Courses by cohort</h2>
+              <span className="adm-count-chip">{courses.length}</span>
+            </div>
           </div>
-          <Link className="admin-row-action" href={`/courses/${course.id}`}>Manage</Link>
-        </li>)}</ul> : <div className="admin-empty"><p>Create a course to organize and publish materials.</p></div>}
-      </section>
-      <section className="panel admin-card">
-        <div className="admin-card-head"><h2>New course</h2></div>
-        <p className="admin-card-desc">Add a course under a cohort and module.</p>
-        <CourseForm cohorts={cohorts} />
-      </section>
+          {courses.length ? <ul className="adm-row-list">{courses.map(course => <li key={course.id} className="adm-user-row">
+            <div className="adm-row-copy">
+              <Link className="adm-row-link" href={`/courses/${course.id}`}>{course.name}</Link>
+              <small>{course.module} · {course.cohort}</small>
+            </div>
+            <Link className="adm-mini-btn is-soft" href={`/courses/${course.id}`}>Manage</Link>
+          </li>)}</ul> : <div className="adm-empty"><p>Create a course to organize and publish materials.</p></div>}
+        </section>
+        <section className="adm-card">
+          <div className="adm-card-head"><h2>New course</h2></div>
+          <p className="adm-card-desc">Add a course under a cohort and module.</p>
+          <CourseForm cohorts={cohorts} />
+        </section>
+      </div>
     </div>
-  </Shell>;
+  );
 }

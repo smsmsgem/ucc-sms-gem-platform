@@ -3,8 +3,6 @@ import { requireRole } from '../../../lib/session';
 import { classKinds } from '../../../lib/schedule';
 import { archiveScheduleItem } from '../../schedule/actions';
 import { ScheduleForm } from '../../schedule/forms';
-import { Shell } from '../../shell';
-import { AdminNav } from '../admin-nav';
 
 export default async function ClassPublishing() {
   const admin = await requireRole('admin');
@@ -20,47 +18,50 @@ export default async function ClassPublishing() {
   const noticeCount = items.filter(i => i.kind === 'announcement').length;
   const deadlineCount = items.filter(i => i.kind === 'assignment').length;
 
-  return <Shell role={admin.role} consolePage>
-    <header className="admin-header">
-      <div>
-        <p className="eyebrow">{admin.role === 'super_admin' ? 'Platform administration' : `${admin.cohort_name} administration`}</p>
-        <h1>Class publishing</h1>
-        <p className="admin-subtitle">Publish notices, timetable classes and deadlines to the selected cohort.</p>
-      </div>
-    </header>
-    <AdminNav active="/admin/schedule" />
-    <div className="admin-stats" aria-label="Publishing summary">
-      <div className="admin-stat is-accent"><b>{items.length}</b><span>Published</span></div>
-      <div className="admin-stat"><b>{noticeCount}</b><span>Notices</span></div>
-      <div className="admin-stat"><b>{deadlineCount}</b><span>Deadlines</span></div>
-      <div className="admin-stat"><b>{cohorts.length}</b><span>Cohorts</span></div>
-    </div>
-    <div className="workspace-grid">
-      <section className="panel admin-card">
-        <div className="admin-card-head">
-          <h2>Published items</h2>
-          <span className="admin-count">{items.length}</span>
+  return (
+    <div className="adm-page">
+      <header className="adm-page-header">
+        <div>
+          <p className="adm-eyebrow">{admin.role === 'super_admin' ? 'Platform administration' : `${admin.cohort_name} administration`}</p>
+          <h1>Class publishing</h1>
+          <p className="adm-subtitle">Publish notices, timetable classes and deadlines to the selected cohort.</p>
         </div>
-        {items.length ? <ul className="admin-row-list">{items.map(item => {
-          const kindLabel = classKinds.find(([key]) => key === item.kind)?.[1] ?? item.kind;
-          const meta = [item.cohort, kindLabel, item.event_date ?? '', item.repeat_until ? `Weekly until ${item.repeat_until}` : ''].filter(Boolean).join(' · ');
-          return <li key={item.id} className="admin-row">
-            <div className="admin-row-main">
-              <strong className="admin-row-title">{item.title}</strong>
-              <span className="admin-row-meta">{meta}</span>
+      </header>
+      <div className="adm-kpi-strip" aria-label="Publishing summary">
+        <div className="adm-kpi is-accent"><b>{items.length}</b><span>Published</span></div>
+        <div className="adm-kpi"><b>{noticeCount}</b><span>Notices</span></div>
+        <div className="adm-kpi"><b>{deadlineCount}</b><span>Deadlines</span></div>
+        <div className="adm-kpi"><b>{cohorts.length}</b><span>Cohorts</span></div>
+      </div>
+      <div className="adm-two-col">
+        <section className="adm-card">
+          <div className="adm-card-head">
+            <div className="adm-card-title-row">
+              <h2>Published items</h2>
+              <span className="adm-count-chip">{items.length}</span>
             </div>
-            <form action={archiveScheduleItem}>
-              <input type="hidden" name="id" value={item.id} />
-              <button className="secondary admin-inline-btn" aria-label={`Unpublish ${item.title}`}>Unpublish</button>
-            </form>
-          </li>;
-        })}</ul> : <div className="admin-empty"><p>Nothing published yet.</p></div>}
-      </section>
-      <section className="panel admin-card">
-        <div className="admin-card-head"><h2>New class item</h2></div>
-        <p className="admin-card-desc">Items appear immediately in the selected cohort’s shared schedule.</p>
-        <ScheduleForm cohorts={cohorts} />
-      </section>
+          </div>
+          {items.length ? <ul className="adm-row-list">{items.map(item => {
+            const kindLabel = classKinds.find(([key]) => key === item.kind)?.[1] ?? item.kind;
+            const meta = [item.cohort, kindLabel, item.event_date ?? '', item.repeat_until ? `Weekly until ${item.repeat_until}` : ''].filter(Boolean).join(' · ');
+            return <li key={item.id} className="adm-user-row">
+              <div className="adm-row-copy">
+                <b>{item.title}</b>
+                <small>{meta}</small>
+              </div>
+              <form action={archiveScheduleItem}>
+                <input type="hidden" name="id" value={item.id} />
+                <button className="adm-mini-btn is-soft" aria-label={`Unpublish ${item.title}`}>Unpublish</button>
+              </form>
+            </li>;
+          })}</ul> : <div className="adm-empty"><p>Nothing published yet.</p></div>}
+        </section>
+        <section className="adm-card">
+          <div className="adm-card-head"><h2>New class item</h2></div>
+          <p className="adm-card-desc">Items appear immediately in the selected cohort’s shared schedule.</p>
+          <ScheduleForm cohorts={cohorts} />
+        </section>
+      </div>
     </div>
-  </Shell>;
+  );
 }

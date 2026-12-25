@@ -4,7 +4,9 @@ import { canAccessAdmin, type Role } from '../lib/session';
 import { logout } from './actions';
 
 function Brand() {
-  return <div className="brand"><span className="mark"><BookOpen aria-hidden size={21} /></span>{process.env.APP_NAME ?? 'Saint Alice'}</div>;
+  const envName = process.env.APP_NAME?.trim();
+  const label = envName && !/saint\s*alice/i.test(envName) ? envName : 'My Medical School';
+  return <div className="brand"><span className="mark"><BookOpen aria-hidden size={21} /></span>{label}</div>;
 }
 
 export function AccessShell({ children }: { children: React.ReactNode }) {
@@ -18,7 +20,7 @@ function WorkspaceLinks({ consolePage, workspacePage, showConsole }: { consolePa
   return <>
     <Link aria-current={consolePage || workspacePage ? undefined : 'page'} href="/planner"><LayoutDashboard aria-hidden size={19} />Home</Link>
     <Link href="/workspace" aria-current={workspacePage ? 'page' : undefined}><LibraryBig aria-hidden size={19} />Workspace</Link>
-    {showConsole && <Link aria-current={consolePage ? 'page' : undefined} href="/admin/roster">
+    {showConsole && <Link aria-current={consolePage ? 'page' : undefined} href="/admin">
       <ShieldCheck aria-hidden size={19} />Admin Console
     </Link>}
   </>;
