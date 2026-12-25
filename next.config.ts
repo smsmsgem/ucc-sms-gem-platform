@@ -13,7 +13,7 @@ const config: NextConfig = {
       allowedOrigins: ['*.run.app', 'localhost:3000', '127.0.0.1:3000'],
     },
   },
-  serverExternalPackages: ['@electric-sql/pglite', '@node-rs/argon2', 'pg'],
+  serverExternalPackages: ['@electric-sql/pglite', '@node-rs/argon2', 'pg', 'pdf-parse'],
   outputFileTracingIncludes: {
     '/*': ['./db/*.sql'],
     '/planner': ['./reference/original/index.html', './lib/planner-polish.css', './lib/planner-home.css', './lib/planner-home.js', './lib/planner-theme.js', './lib/planner-checkin.js'],
