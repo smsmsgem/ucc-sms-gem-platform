@@ -35,7 +35,7 @@ export function Shell({ role, consolePage = false, workspacePage = false, examPa
   children: React.ReactNode;
 }) {
   const showConsole = canAccessAdmin(role);
-  return <div className={consolePage ? 'shell admin' : 'shell'}>
+  return <div className={consolePage ? 'shell admin' : examPage ? 'shell exam-workspace-shell' : 'shell'}>
     <a className="skip" href="#main">Skip to content</a>
     <aside className="sidebar">
       <Brand />

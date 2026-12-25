@@ -393,36 +393,6 @@ export function AdminShell({
         </main>
       </div>
 
-      <nav className="adm-mobile-dock" aria-label="Admin mobile navigation">
-        {PRIMARY_NAV.map(item => {
-          const Icon = item.icon;
-          const active = !mobileOpen && isActive(item.href);
-          const shortLabel = item.label === 'Roles & Permissions' ? 'Roles' : item.label === 'Notifications' ? 'Notices' : item.label;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`adm-dock-item${active ? ' is-active' : ''}`}
-              aria-current={active ? 'page' : undefined}
-              onClick={closeMobileDrawer}
-            >
-              <Icon size={20} aria-hidden />
-              <small>{shortLabel}</small>
-            </Link>
-          );
-        })}
-        <button
-          type="button"
-          className={`adm-dock-item adm-dock-btn${mobileOpen ? ' is-active' : ''}`}
-          onClick={() => setMobileOpen(prev => !prev)}
-          aria-controls="adminSidebar"
-          aria-expanded={mobileOpen}
-        >
-          <Menu size={20} aria-hidden />
-          <small>Menu</small>
-        </button>
-      </nav>
-
       {/* Theme Picker Modal (exact match with workspace 8 themes) */}
       {themeModalOpen && (
         <div
