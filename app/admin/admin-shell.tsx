@@ -56,14 +56,14 @@ function getServerPalette(): PaletteKey {
 
 const PRIMARY_NAV = [
   { href: '/admin', label: 'Dashboard', icon: LayoutDashboard, badgeKey: null as null | 'users' | 'admins' | 'notices' | 'pendingUsers' },
+  { href: '/admin/question-bank', label: 'Question Bank', icon: BookOpen, badgeKey: null },
+  { href: '/admin/assessments', label: 'Live Assessments', icon: CalendarClock, badgeKey: null },
   { href: '/admin/users', label: 'Users', icon: Users, badgeKey: 'users' as const },
   { href: '/admin/roles', label: 'Roles & Permissions', icon: ShieldCheck, badgeKey: 'admins' as const },
   { href: '/admin/notifications', label: 'Notifications', icon: Bell, badgeKey: 'notices' as const },
 ];
 
 const OPERATIONS_NAV = [
-  { href: '/admin/question-bank', label: 'Question Bank', icon: BookOpen },
-  { href: '/admin/assessments', label: 'Assessments', icon: CalendarClock },
   { href: '/admin/roster', label: 'Student roster', icon: UserCheck },
   { href: '/admin/courses', label: 'Courses', icon: BookOpen },
   { href: '/admin/groups', label: 'PBL groups', icon: Users },
