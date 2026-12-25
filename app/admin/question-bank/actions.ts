@@ -31,7 +31,9 @@ export async function importQuestions(
   const file = form.get("file");
   const pasted = String(form.get("pastedQuestions") ?? "").trim();
   if (pasted && file instanceof File && file.size) {
-    return { error: "Choose one source: upload a document or paste question text." };
+    return {
+      error: "Choose one source: upload a document or paste question text.",
+    };
   }
   let text = pasted;
   let source = "Pasted questions";
@@ -90,13 +92,7 @@ export async function importQuestions(
     };
   const [saved] = await query<{ id: string }>(
     "INSERT INTO mcq_imports (owner_id,course_id,source,extracted_text,drafts) VALUES ($1,$2,$3,$4,$5) RETURNING id",
-    [
-      admin.id,
-      course.id,
-      source,
-      text,
-      JSON.stringify(drafts),
-    ],
+    [admin.id, course.id, source, text, JSON.stringify(drafts)],
   );
   redirect("/admin/question-bank?import=" + saved.id);
 }
@@ -216,7 +212,11 @@ export async function saveQuestion(_: State, form: FormData): Promise<State> {
     );
     return true;
   });
-  if (saved === "duplicate") return {error:"This import item is already saved. Edit it in Saved questions below."};
+  if (saved === "duplicate")
+    return {
+      error:
+        "This import item is already saved. Edit it in Saved questions below.",
+    };
   if (!saved) return { error: "This question is unavailable." };
   revalidatePath("/admin/question-bank");
   revalidatePath("/exam-prep");
@@ -239,4 +239,107 @@ export async function archiveQuestion(form: FormData) {
       );
   });
   revalidatePath("/admin/question-bank");
+}
+
+export async function saveImportDrafts(
+  _: { message?: string; error?: string },
+  form: FormData,
+): Promise<{ message?: string; error?: string }> {
+  const admin = await requireRole("admin");
+  const id = uuid.safeParse(form.get("importId"));
+  const topic = z
+    .string()
+    .trim()
+    .max(120)
+    .safeParse(form.get("topic") ?? "");
+  if (!id.success || !topic.success)
+    return { error: "Check the import and topic." };
+
+  const count = await transaction(async (run) => {
+    const [batch] = await run<{
+      course_id: string;
+      cohort_id: string;
+      source: string;
+      drafts: unknown[];
+    }>(
+      `SELECT i.course_id,c.cohort_id,i.source,i.drafts
+       FROM mcq_imports i JOIN class_courses c ON c.id=i.course_id
+       WHERE i.id=$1 AND i.owner_id=$2 AND (c.cohort_id=$3 OR $4::boolean)
+       FOR UPDATE OF i`,
+      [id.data, admin.id, admin.cohort_id, admin.role === "super_admin"],
+    );
+    if (!batch) return null;
+
+    const saved = await run<{ import_position: number }>(
+      "SELECT import_position FROM mcq_questions WHERE import_id=$1",
+      [id.data],
+    );
+    const savedPositions = new Set(saved.map((row) => row.import_position));
+    const stemKey = (stem: string) =>
+      stem.trim().replace(/\s+/g, " ").toLowerCase();
+    const drafts = batch.drafts.map((draft) => questionDraft.safeParse(draft));
+    const frequencies = new Map<string, number>();
+    for (const raw of batch.drafts) {
+      if (
+        typeof raw !== "object" ||
+        raw === null ||
+        !("stem" in raw) ||
+        typeof raw.stem !== "string"
+      )
+        continue;
+      const key = stemKey(raw.stem);
+      frequencies.set(key, (frequencies.get(key) ?? 0) + 1);
+    }
+    const matches = await run<{ key: string }>(
+      `SELECT DISTINCT lower(trim(regexp_replace(r.stem, '[[:space:]]+', ' ', 'g'))) AS key
+       FROM mcq_questions q JOIN mcq_revisions r ON r.id=q.current_revision
+       WHERE q.course_id=$1 AND q.cohort_id=$2
+         AND lower(trim(regexp_replace(r.stem, '[[:space:]]+', ' ', 'g')))=ANY($3::text[])`,
+      [batch.course_id, batch.cohort_id, [...frequencies.keys()]],
+    );
+    const existing = new Set(matches.map((row) => row.key));
+    let count = 0;
+    for (const [position, parsed] of drafts.entries()) {
+      if (!parsed.success || savedPositions.has(position)) continue;
+      const item = parsed.data;
+      const key = stemKey(item.stem);
+      if (frequencies.get(key) !== 1 || existing.has(key)) continue;
+      const [question] = await run<{ id: string }>(
+        `INSERT INTO mcq_questions (cohort_id,course_id,created_by,topic,source,status,practice_enabled,import_id,import_position)
+         VALUES ($1,$2,$3,$4,$5,'draft',true,$6,$7) RETURNING id`,
+        [
+          batch.cohort_id,
+          batch.course_id,
+          admin.id,
+          topic.data,
+          batch.source,
+          id.data,
+          position,
+        ],
+      );
+      const [revision] = await run<{ id: string }>(
+        "INSERT INTO mcq_revisions (question_id,stem,options,answer,explanation) VALUES ($1,$2,$3,$4,$5) RETURNING id",
+        [
+          question.id,
+          item.stem,
+          JSON.stringify(item.options),
+          item.answer,
+          item.explanation,
+        ],
+      );
+      await run("UPDATE mcq_questions SET current_revision=$2 WHERE id=$1", [
+        question.id,
+        revision.id,
+      ]);
+      await run(
+        "INSERT INTO mcq_audit(actor_id,action,target_id) VALUES($1,'question.save',$2)",
+        [admin.id, question.id],
+      );
+      count++;
+    }
+    return count;
+  });
+  if (count === null) return { error: "This import is unavailable." };
+  revalidatePath("/admin/question-bank");
+  return { message: count === 1 ? "1 draft saved." : `${count} drafts saved.` };
 }

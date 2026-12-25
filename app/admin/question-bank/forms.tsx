@@ -1,6 +1,6 @@
 "use client";
 import { useActionState } from "react";
-import { importQuestions, saveQuestion } from "./actions";
+import { importQuestions, saveImportDrafts, saveQuestion } from "./actions";
 import type { DraftQuestion } from "../../../lib/mcq";
 export type Course = { id: string; name: string; module: string };
 export function ImportForm({ courses }: { courses: Course[] }) {
@@ -10,11 +10,15 @@ export function ImportForm({ courses }: { courses: Course[] }) {
       <label>
         Course
         <select aria-label="Course" name="course" required>
-          {[...new Set(courses.map(c => c.module))].sort().map(module => (
+          {[...new Set(courses.map((c) => c.module))].sort().map((module) => (
             <optgroup key={module} label={module}>
-              {courses.filter(c => c.module === module).map(c => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
+              {courses
+                .filter((c) => c.module === module)
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
             </optgroup>
           ))}
         </select>
@@ -23,7 +27,10 @@ export function ImportForm({ courses }: { courses: Course[] }) {
         Question document
         <input type="file" name="file" accept=".docx,.pdf,.txt" />
       </label>
-      <label>Or paste question text<textarea name="pastedQuestions" maxLength={400000} rows={5} /></label>
+      <label>
+        Or paste question text
+        <textarea name="pastedQuestions" maxLength={400000} rows={5} />
+      </label>
       <p>
         Word, PDF or UTF-8 text · up to 3 MB and 200 questions. Scanned PDFs
         need OCR.
@@ -68,11 +75,15 @@ export function QuestionForm({
           defaultValue={course}
           required
         >
-          {[...new Set(courses.map(c => c.module))].sort().map(module => (
+          {[...new Set(courses.map((c) => c.module))].sort().map((module) => (
             <optgroup key={module} label={module}>
-              {courses.filter(c => c.module === module).map(c => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
+              {courses
+                .filter((c) => c.module === module)
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
             </optgroup>
           ))}
         </select>
@@ -150,6 +161,28 @@ export function QuestionForm({
       {state.saved && (
         <p role="status">Saved. Refresh this page to edit it again.</p>
       )}
+      {state.error && <p role="alert">{state.error}</p>}
+    </form>
+  );
+}
+
+export function SaveImportDraftsForm({ importId }: { importId: string }) {
+  const [state, action, pending] = useActionState(saveImportDrafts, {});
+  return (
+    <form action={action} className="exam-form">
+      <input type="hidden" name="importId" value={importId} />
+      <label>
+        Topic for this batch
+        <input name="topic" maxLength={120} />
+      </label>
+      <p>
+        Save valid questions as drafts. Review repeated stems and missing
+        answers individually.
+      </p>
+      <button disabled={pending}>
+        {pending ? "Saving…" : "Save valid drafts"}
+      </button>
+      {state.message && <p role="status">{state.message}</p>}
       {state.error && <p role="alert">{state.error}</p>}
     </form>
   );

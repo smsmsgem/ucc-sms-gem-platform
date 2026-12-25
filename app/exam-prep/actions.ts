@@ -94,7 +94,8 @@ export async function startSession(
     }
     const p = z
       .object({
-        course: z.uuid(),
+        course: z.union([z.uuid(), z.literal("all")]),
+        module: z.string().trim().min(1).max(200),
         mode: z.enum(["practice", "exam"]),
         count: z.coerce.number().int().min(1).max(100),
         minutes: z.coerce.number().int().min(1).max(180),
@@ -103,6 +104,7 @@ export async function startSession(
       })
       .safeParse({
         course: form.get("course"),
+        module: form.get("module"),
         mode: form.get("mode"),
         count: form.get("count"),
         minutes: form.get("minutes"),
@@ -115,8 +117,8 @@ export async function startSession(
     }
     const d = p.data;
     const questions = await run<AttemptQuestion>(
-      `SELECT r.id,q.id AS "questionId",r.stem,r.options,r.answer,r.explanation FROM mcq_questions q JOIN mcq_revisions r ON r.id=q.current_revision WHERE q.cohort_id=$1 AND q.course_id=$2 AND q.status='published' AND q.practice_enabled AND ($3='' OR q.topic=$3) AND ($4='all' OR ($4='bookmarks' AND EXISTS(SELECT 1 FROM mcq_bookmarks b WHERE b.question_id=q.id AND b.owner_id=$5)) OR ($4='mistakes' AND EXISTS(SELECT 1 FROM mcq_attempts a CROSS JOIN LATERAL jsonb_array_elements(a.questions) item WHERE a.owner_id=$5 AND a.mode<>'live' AND a.submitted_at IS NOT NULL AND item->>'questionId'=q.id::text AND (a.answers->>(item->>'id'))::integer IS DISTINCT FROM (item->>'answer')::integer))) ORDER BY random() LIMIT $6`,
-      [a.cohort_id, d.course, d.topic, d.filter, a.id, d.count],
+      `SELECT r.id,q.id AS "questionId",r.stem,r.options,r.answer,r.explanation FROM mcq_questions q JOIN mcq_revisions r ON r.id=q.current_revision JOIN class_courses c ON c.id=q.course_id AND c.cohort_id=q.cohort_id WHERE q.cohort_id=$1 AND ($2='all' OR q.course_id::text=$2) AND c.module=$7 AND q.status='published' AND q.practice_enabled AND ($3='' OR q.topic=$3) AND ($4='all' OR ($4='bookmarks' AND EXISTS(SELECT 1 FROM mcq_bookmarks b WHERE b.question_id=q.id AND b.owner_id=$5)) OR ($4='mistakes' AND EXISTS(SELECT 1 FROM mcq_attempts a CROSS JOIN LATERAL jsonb_array_elements(a.questions) item WHERE a.owner_id=$5 AND a.mode<>'live' AND a.submitted_at IS NOT NULL AND item->>'questionId'=q.id::text AND (a.answers->>(item->>'id'))::integer IS DISTINCT FROM (item->>'answer')::integer))) ORDER BY random() LIMIT $6`,
+      [a.cohort_id, d.course, d.topic, d.filter, a.id, d.count, d.module],
     );
     if (questions.length < d.count) {
       error = `Only ${questions.length} matching questions are available. Choose that number or fewer.`;
