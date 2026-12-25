@@ -101,6 +101,7 @@ test("admin import review → practice → timed exam → controlled live assess
   const student = await browser.newPage();
   await login(student, "DEMO-PBL");
   await student.goto("/exam-prep");
+  await student.getByRole("button", { name: /^Exam preparation/ }).click();
   await student
     .getByLabel("Course", { exact: true })
     .selectOption({ label: "Fictional MCQ Foundations" });
@@ -148,6 +149,7 @@ test("admin import review → practice → timed exam → controlled live assess
   await other.goto("/admin/question-bank");
   await expect(other).toHaveURL(/\/planner$/);
   await student.goto("/exam-prep?tab=exams");
+  await student.getByRole("button", { name: /^Exam preparation/ }).click();
   await student
     .getByLabel("Course", { exact: true })
     .selectOption({ label: "Fictional MCQ Foundations" });
@@ -230,9 +232,7 @@ test("admin import review → practice → timed exam → controlled live assess
   await second.goto(live);
   await expect(second.getByLabel("B. Four", { exact: true })).toBeChecked();
   await second.goto("/exam-prep?tab=live");
-  await second
-    .getByRole("button", { name: "Start or resume assessment" })
-    .click();
+  await second.getByRole("link", {name:"Resume assessment",exact:true}).click();
   await expect(second).toHaveURL(live);
   student.once("dialog", (d) => d.accept());
   await student.getByRole("button", { name: "Submit session" }).click();
@@ -240,12 +240,7 @@ test("admin import review → practice → timed exam → controlled live assess
     student.getByRole("heading", { name: "Session submitted" }),
   ).toBeVisible();
   await second.goto("/exam-prep?tab=live");
-  await second
-    .getByRole("button", { name: "Start or resume assessment" })
-    .click();
-  await expect(second.locator('p[role="alert"]')).toContainText(
-    "used all allowed attempts",
-  );
+  await expect(second.getByText("All attempts used", {exact:true})).toBeVisible();
   expect(await student.content()).not.toContain("FICTIONAL PRIVATE RATIONALE");
   await student.reload();
   await expect(
@@ -288,6 +283,7 @@ test("server deadline finalizes an unanswered timed exam", async ({ page }) => {
   test.setTimeout(90000);
   await login(page, "DEMO-PEER");
   await page.goto("/exam-prep?tab=exams");
+  await page.getByRole("button", { name: /^Exam preparation/ }).click();
   await page
     .getByLabel("Course", { exact: true })
     .selectOption({ label: "Fictional MCQ Foundations" });

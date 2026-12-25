@@ -6,25 +6,43 @@ export function StartForm({
   mode,
   topics,
 }: {
-  courses: { id: string; name: string; available: number }[];
+  courses: { id: string; name: string; module: string; available: number }[];
   mode: "practice" | "exam";
-  topics: string[];
+  topics: {course_id:string; topic:string}[];
 }) {
   const [state, action, pending] = useActionState(startSession, {});
+  const modules = [...new Set(courses.map(c => c.module))].sort();
+  const [module, setModule] = useState(courses[0]?.module ?? "");
   const [selected, setSelected] = useState(courses[0]?.id ?? "");
+  const disciplines = courses.filter(c => c.module === module);
   const available = courses.find((c) => c.id === selected)?.available ?? 0;
   return (
-    <form action={action} className="exam-form">
+    <>
+      <fieldset className="exam-module-picker">
+        <legend>Choose a module</legend>
+        <div className="exam-module-grid">
+          {modules.map(name => (
+            <button key={name} type="button" aria-pressed={module === name} onClick={() => {
+              setModule(name);
+              setSelected(courses.find(c => c.module === name)?.id ?? "");
+            }}>
+              <strong>{name}</strong>
+              <span>{courses.filter(c => c.module === name).reduce((total,c) => total + c.available, 0)} questions</span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      {module && <form action={action} className="exam-form" key={module}>
       <input type="hidden" name="mode" value={mode} />
       <label>
-        Course
+        Discipline
         <select
           aria-label="Course"
           name="course"
           value={selected}
           onChange={(e) => setSelected(e.target.value)}
         >
-          {courses.map((c) => (
+          {disciplines.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
@@ -32,14 +50,14 @@ export function StartForm({
         </select>
       </label>
       <p className="exam-meta">
-        {available} published practice question(s) in this course.
+        {available} published practice question(s) in this discipline.
       </p>
       <label>
         Topic
-        <select aria-label="Topic" name="topic">
+        <select aria-label="Topic" name="topic" key={selected}>
           <option value="">All topics</option>
-          {topics.map((t) => (
-            <option key={t}>{t}</option>
+          {topics.filter(t => t.course_id === selected).map(({topic}) => (
+            <option key={topic}>{topic}</option>
           ))}
         </select>
       </label>
@@ -80,7 +98,8 @@ export function StartForm({
         Start {mode === "exam" ? "practice exam" : "practice"}
       </button>
       {state.error && <p role="alert">{state.error}</p>}
-    </form>
+    </form>}
+    </>
   );
 }
 export function LiveStart({ id }: { id: string }) {

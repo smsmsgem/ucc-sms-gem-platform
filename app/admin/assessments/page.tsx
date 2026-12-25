@@ -10,8 +10,8 @@ export default async function Assessments() {
   await transaction((run) =>
     finalizeExpired(run, a.cohort_id, a.role === "super_admin"),
   );
-  const courses = await query<{ id: string; name: string }>(
-    "SELECT id,name FROM class_courses WHERE cohort_id=$1 OR $2::boolean ORDER BY name",
+  const courses = await query<{ id: string; name: string; module: string }>(
+    "SELECT id,name,module FROM class_courses WHERE cohort_id=$1 OR $2::boolean ORDER BY name",
     scope,
   );
   const questions = await query<{

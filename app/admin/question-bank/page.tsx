@@ -13,7 +13,7 @@ export default async function Bank({
   const scope = [admin.cohort_id, admin.role === "super_admin"];
   const param = await searchParams;
   const courses = await query<Course>(
-    "SELECT id,name FROM class_courses WHERE cohort_id=$1 OR $2::boolean ORDER BY name",
+    "SELECT id,name,module FROM class_courses WHERE cohort_id=$1 OR $2::boolean ORDER BY name",
     scope,
   );
   const search = (param.search ?? "").slice(0, 100);

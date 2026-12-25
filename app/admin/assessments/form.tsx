@@ -5,7 +5,7 @@ export function AssessmentForm({
   courses,
   questions,
 }: {
-  courses: { id: string; name: string }[];
+  courses: { id: string; name: string; module: string }[];
   questions: { id: string; course_id: string; stem: string }[];
 }) {
   const [course, setCourse] = useState(courses[0]?.id ?? "");
@@ -24,10 +24,12 @@ export function AssessmentForm({
           value={course}
           onChange={(e) => setCourse(e.target.value)}
         >
-          {courses.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
+          {[...new Set(courses.map(c => c.module))].sort().map(module => (
+            <optgroup key={module} label={module}>
+              {courses.filter(c => c.module === module).map(c => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </optgroup>
           ))}
         </select>
       </label>
@@ -66,6 +68,7 @@ export function AssessmentForm({
           </option>
         </select>
       </label>
+      <p>{questions.filter(question => question.course_id === course).length} published questions available for this course.</p>
       <fieldset>
         <legend>Select published questions (up to 100)</legend>
         {questions

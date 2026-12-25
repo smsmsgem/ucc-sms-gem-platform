@@ -12,12 +12,12 @@ export default async function ExamPrep({
 }) {
   const a = await requireApprovedAccount();
   const { tab = "practice" } = await searchParams;
-  const courses = await query<{ id: string; name: string; available: number }>(
-    "SELECT c.id,c.name,(SELECT count(*)::integer FROM mcq_questions q WHERE q.course_id=c.id AND q.cohort_id=c.cohort_id AND q.status='published' AND q.practice_enabled) AS available FROM class_courses c WHERE c.cohort_id=$1 ORDER BY c.name",
+  const courses = await query<{ id: string; name: string; module: string; available: number }>(
+    "SELECT c.id,c.name,c.module,(SELECT count(*)::integer FROM mcq_questions q WHERE q.course_id=c.id AND q.cohort_id=c.cohort_id AND q.status='published' AND q.practice_enabled) AS available FROM class_courses c WHERE c.cohort_id=$1 ORDER BY c.name",
     [a.cohort_id],
   );
-  const topics = await query<{ topic: string }>(
-    "SELECT DISTINCT topic FROM mcq_questions WHERE cohort_id=$1 AND status='published' AND practice_enabled AND topic<>'' ORDER BY topic",
+  const topics = await query<{ course_id: string; topic: string }>(
+    "SELECT DISTINCT course_id,topic FROM mcq_questions WHERE cohort_id=$1 AND status='published' AND practice_enabled AND topic<>'' ORDER BY topic",
     [a.cohort_id],
   );
   const live = await query<{
@@ -29,9 +29,19 @@ export default async function ExamPrep({
     closes_at: Date;
     grading: string;
     pass_mark: number;
+    module: string;
+    discipline: string;
+    attempts_used: number;
+    resume_id: string | null;
   }>(
-    "SELECT id,title,duration_minutes,attempts_allowed,opens_at,closes_at,grading,pass_mark FROM mcq_assessments WHERE cohort_id=$1 AND state='published' AND closes_at>now() ORDER BY opens_at",
-    [a.cohort_id],
+    `SELECT s.id,s.title,s.duration_minutes,s.attempts_allowed,s.opens_at,s.closes_at,s.grading,s.pass_mark,
+       c.module,c.name AS discipline,
+       (SELECT count(*)::integer FROM mcq_attempts t WHERE t.assessment_id=s.id AND t.owner_id=$2 AND t.cohort_id=$1) AS attempts_used,
+       (SELECT t.id FROM mcq_attempts t WHERE t.assessment_id=s.id AND t.owner_id=$2 AND t.cohort_id=$1
+        AND t.submitted_at IS NULL AND t.deadline>now() ORDER BY t.started_at DESC LIMIT 1) AS resume_id
+     FROM mcq_assessments s JOIN class_courses c ON c.id=s.course_id
+     WHERE s.cohort_id=$1 AND s.state='published' AND s.closes_at>now() ORDER BY s.opens_at`,
+    [a.cohort_id, a.id],
   );
   const history = await query<{
     id: string;
@@ -49,7 +59,6 @@ export default async function ExamPrep({
         <header>
           <p className="eyebrow">Your study space</p>
           <h1>Exam Prep</h1>
-          <p>Build confidence one question at a time.</p>
         </header>
         <nav className="exam-tabs" aria-label="Exam Prep">
           <Link
@@ -77,8 +86,9 @@ export default async function ExamPrep({
             {live.map((s) => (
               <article className="exam-card" key={s.id}>
                 <h3>{s.title}</h3>
+                <p className="exam-meta">{s.module} · {s.discipline}</p>
                 <p>
-                  {s.duration_minutes} minutes · {s.attempts_allowed} attempt(s)
+                  {s.duration_minutes} minutes · {s.attempts_used} of {s.attempts_allowed} attempts used
                   · {s.pass_mark}% pass
                 </p>
                 <p>
@@ -99,7 +109,13 @@ export default async function ExamPrep({
                   (Ghana)
                 </p>
                 {new Date(s.opens_at).getTime() <= serverTime() ? (
-                  <LiveStart id={s.id} />
+                  s.resume_id ? (
+                    <Link href={`/exam-prep/${s.resume_id}`}>Resume assessment</Link>
+                  ) : s.attempts_used < s.attempts_allowed ? (
+                    <LiveStart id={s.id} />
+                  ) : (
+                    <p>All attempts used</p>
+                  )
                 ) : (
                   <p>Not open yet</p>
                 )}
@@ -122,7 +138,7 @@ export default async function ExamPrep({
             {courses.length ? (
               <StartForm
                 courses={courses}
-                topics={topics.map((t) => t.topic)}
+                topics={topics}
                 mode={tab === "exams" ? "exam" : "practice"}
               />
             ) : (
