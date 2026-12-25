@@ -12,6 +12,8 @@ test('login check-in is compact, palette-aware and keeps meeting and task action
   if (await page.locator('#onboardSkip').isVisible()) await page.locator('#onboardSkip').click();
   const checkin = page.getByRole('dialog', { name: 'Daily check-in', exact: true });
   await expect(checkin).toBeVisible();
+  // Demo accounts can have sample planner records. Establish the empty state explicitly.
+  await page.evaluate('db.events=[]; db.tasks=[]; db.dayTodos=[]; db.assignmentItems=[]; dailyBriefing();');
   await expect(checkin).toContainText('No meeting scheduled');
   await expect(checkin).toContainText('No pending tasks');
   await expect(checkin).not.toContainText(/Good morning|Good afternoon|Good evening|Future Dr|Let’s get you ready/);
@@ -25,7 +27,7 @@ test('login check-in is compact, palette-aware and keeps meeting and task action
   `);
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    for (const palette of ['Blue', 'Teal', 'Lavender', 'Midnight', 'Deep teal', 'Charcoal']) {
+    for (const palette of ['Blue', 'Teal', 'Lavender', 'Midnight Blue', 'Deep Teal', 'Charcoal']) {
       await page.getByRole('button', { name: 'Choose theme' }).click();
       await page.getByRole('radio', { name: palette, exact: true }).check();
       await page.getByRole('button', { name: 'Close themes' }).click();
@@ -47,7 +49,7 @@ test('login check-in is compact, palette-aware and keeps meeting and task action
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       expect(await checkin.getByRole('button', { name: 'Hear briefing', exact: true }).evaluate(el => typeof (el as HTMLButtonElement).onclick)).toBe('function');
       if (width === 390 && palette === 'Teal') await page.screenshot({ path: '/tmp/mms-checkin-light.png' });
-      if (width === 390 && palette === 'Midnight') await page.screenshot({ path: '/tmp/mms-checkin-dark.png' });
+      if (width === 390 && palette === 'Midnight Blue') await page.screenshot({ path: '/tmp/mms-checkin-dark.png' });
       await page.getByRole('button', { name: 'Close check-in' }).click();
     }
   }

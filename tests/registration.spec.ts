@@ -56,6 +56,7 @@ test('manual review is cohort-scoped and privileged invitations are private', as
   await admin.locator('#closeDaily').click();
   await admin.locator('#menuBtn').click();
   await admin.getByRole('link', { name: 'Admin Console' }).click();
+  await admin.getByRole('link', { name: 'Student roster', exact: true }).click();
   await expect(admin.getByRole('heading', { name: 'Student roster' })).toBeVisible();
   await expect(admin.getByText('Fictional Manual Student')).toHaveCount(0);
   await admin.getByRole('button', { name: 'Sign out' }).click();
@@ -71,6 +72,7 @@ test('manual review is cohort-scoped and privileged invitations are private', as
   await admin.locator('#closeDaily').click();
   await admin.locator('#menuBtn').click();
   await admin.getByRole('link', { name: 'Admin Console' }).click();
+  await admin.getByRole('link', { name: 'Student roster', exact: true }).click();
   await expect(admin.getByText('Platform administration')).toBeVisible();
   await admin.getByRole('button', { name: 'Approve Fictional Manual Student' }).click();
   await expect(admin.getByRole('row', { name: /Fictional Manual Student/ })).toContainText('Active');
@@ -87,6 +89,7 @@ test('manual review is cohort-scoped and privileged invitations are private', as
   await admin.locator('#closeDaily').click();
   await admin.locator('#menuBtn').click();
   await admin.getByRole('link', { name: 'Admin Console' }).click();
+  await admin.getByRole('link', { name: 'Student roster', exact: true }).click();
   await expect(admin.getByText('Platform administration')).toBeVisible();
   await admin.locator('summary').filter({ hasText: 'Menu' }).click();
   await admin.getByRole('link', { name: 'Home' }).click();

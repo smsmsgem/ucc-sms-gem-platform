@@ -70,8 +70,8 @@ export default async function Assessments() {
               attempt(s) · {s.pass_mark}% pass · {s.grading} marking
             </p>
             <p>
-              {new Date(s.opens_at).toISOString()} to{" "}
-              {new Date(s.closes_at).toISOString()}
+              {new Date(s.opens_at).toLocaleString('en-GB',{timeZone:'Africa/Accra'})} to{" "}
+              {new Date(s.closes_at).toLocaleString('en-GB',{timeZone:'Africa/Accra'})}
             </p>
             <p>
               {report?.total ?? 0} started · {report?.submitted ?? 0} submitted

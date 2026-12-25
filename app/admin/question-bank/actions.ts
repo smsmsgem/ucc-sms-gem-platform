@@ -42,6 +42,8 @@ export async function importQuestions(
       bytes.subarray(0, 5).toString() === "%PDF-"
     ) {
       const { PDFParse } = await import("pdf-parse");
+      const { getData } = await import("pdf-parse/worker");
+      PDFParse.setWorker(getData());
       const parser = new PDFParse({ data: bytes });
       try {
         text = (await parser.getText()).text;
@@ -155,7 +157,7 @@ export async function saveQuestion(_: State, form: FormData): Promise<State> {
         "SELECT id FROM mcq_questions WHERE import_id=$1 AND import_position=$2",
         [importId, position],
       );
-      if (existing.length) return true;
+      if (existing.length) return "duplicate";
     }
     if (questionId) {
       const [existing] = await run<{ id: string }>(
@@ -206,6 +208,7 @@ export async function saveQuestion(_: State, form: FormData): Promise<State> {
     );
     return true;
   });
+  if (saved === "duplicate") return {error:"This import item is already saved. Edit it in Saved questions below."};
   if (!saved) return { error: "This question is unavailable." };
   revalidatePath("/admin/question-bank");
   revalidatePath("/exam-prep");

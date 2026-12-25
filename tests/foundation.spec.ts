@@ -20,6 +20,7 @@ test('cohort approval, one-time activation, persistent tasks, and isolation', as
   await page.getByRole('button', { name: 'Add task' }).click();
   await expect(page.getByText('Review the roster')).toBeVisible();
   await page.getByRole('link', { name: 'Admin Console' }).click();
+  await page.getByRole('link', { name: 'Student roster', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Student roster' })).toBeVisible();
   await expect(page.getByText('DEMO-OTHER')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);

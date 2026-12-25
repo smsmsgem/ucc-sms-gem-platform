@@ -213,7 +213,7 @@ test("admin import review → practice → timed exam → controlled live assess
   await second
     .getByRole("button", { name: "Start or resume assessment" })
     .click();
-  await expect(second.getByRole("alert")).toContainText(
+  await expect(second.locator('p[role="alert"]')).toContainText(
     "used all allowed attempts",
   );
   expect(await student.content()).not.toContain("FICTIONAL PRIVATE RATIONALE");
@@ -262,6 +262,7 @@ test("server deadline finalizes an unanswered timed exam", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Practice exam" }),
   ).toBeVisible();
+  await expect(page).toHaveURL(/\/exam-prep\/[a-f0-9-]{36}$/);
   const attemptId = page.url().split("/").pop()!;
   const questionId = await page
     .locator("input[type=radio]")
