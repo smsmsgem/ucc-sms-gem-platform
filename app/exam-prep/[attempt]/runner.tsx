@@ -13,6 +13,7 @@ import {
   Eye,
   Flag,
   Grid2x2,
+  Lock,
   LogOut,
   Palette,
   Send,
@@ -68,6 +69,28 @@ function getServerPalette(): PaletteKey {
   return "pink";
 }
 
+const CONFIRM_EVENT = "mms-exam-confirm-change";
+
+function subscribeConfirm(cb: () => void) {
+  window.addEventListener("storage", cb);
+  window.addEventListener(CONFIRM_EVENT, cb);
+  return () => {
+    window.removeEventListener("storage", cb);
+    window.removeEventListener(CONFIRM_EVENT, cb);
+  };
+}
+
+function readStoredConfirm(attemptId: string, fallback: boolean): boolean {
+  try {
+    const raw = window.localStorage.getItem(`mms-exam-confirm:${attemptId}`);
+    if (raw === "1") return true;
+    if (raw === "0") return false;
+  } catch {
+    // ignore storage errors
+  }
+  return fallback;
+}
+
 function formatCountdown(ms: number) {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
   const hrs = Math.floor(totalSec / 3600);
@@ -106,6 +129,7 @@ export function Runner({
   serverNow,
   initialFeedback,
   initialBookmarks,
+  initialConfirmEachAnswer = false,
 }: {
   id: string;
   title: string;
@@ -118,6 +142,7 @@ export function Runner({
   serverNow: number;
   initialFeedback: Record<string, { answer: number; explanation: string }>;
   initialBookmarks: string[];
+  initialConfirmEachAnswer?: boolean;
 }) {
   const router = useRouter();
   const isPractice = mode === "practice";
@@ -137,6 +162,15 @@ export function Runner({
       : initialAnswers,
   );
   const [feedback, setFeedback] = useState(initialFeedback);
+  const confirmEachAnswer = useSyncExternalStore(
+    subscribeConfirm,
+    () => (isReview ? false : readStoredConfirm(id, initialConfirmEachAnswer)),
+    () => (isReview ? false : initialConfirmEachAnswer),
+  );
+  const [drafts, setDrafts] = useState<Record<string, number>>({});
+  const [lockedIds, setLockedIds] = useState<string[]>(() =>
+    initialConfirmEachAnswer && !isReview ? Object.keys(initialAnswers) : [],
+  );
   const [bookmarkedQIds, setBookmarkedQIds] =
     useState<string[]>(initialBookmarks);
   const [flags, setFlags] = useState<string[]>([]);
@@ -185,6 +219,33 @@ export function Runner({
   useEffect(() => {
     applyPaletteToDocument(paletteKey);
   }, [paletteKey]);
+
+  // Persist initial Confirm-each-answer query param for resumed sessions
+  useEffect(() => {
+    if (isReview || !initialConfirmEachAnswer) return;
+    try {
+      const key = `mms-exam-confirm:${id}`;
+      if (window.localStorage.getItem(key) === null) {
+        window.localStorage.setItem(key, "1");
+        window.dispatchEvent(new Event(CONFIRM_EVENT));
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [id, initialConfirmEachAnswer, isReview]);
+
+  const toggleConfirmEachAnswer = () => {
+    const next = !confirmEachAnswer;
+    try {
+      window.localStorage.setItem(`mms-exam-confirm:${id}`, next ? "1" : "0");
+    } catch {
+      // Ignore storage errors
+    }
+    window.dispatchEvent(new Event(CONFIRM_EVENT));
+    if (!next) {
+      setDrafts({});
+    }
+  };
 
   const firstQuestionId = questions[0]?.id ?? "";
   useEffect(() => {
@@ -323,7 +384,7 @@ export function Runner({
     }
   }, [remaining, id, isReview]);
 
-  function choose(value: number) {
+  function commitAnswer(value: number) {
     if (
       isReview ||
       busy ||
@@ -334,6 +395,15 @@ export function Runner({
 
     // 1) Immediately mark chosen option
     setAnswers((a) => ({ ...a, [q.id]: value }));
+    setDrafts((prev) => {
+      if (!Object.hasOwn(prev, q.id)) return prev;
+      const next = { ...prev };
+      delete next[q.id];
+      return next;
+    });
+    if (confirmEachAnswer) {
+      setLockedIds((prev) => (prev.includes(q.id) ? prev : [...prev, q.id]));
+    }
 
     // 2) 0ms instant feedback in Trial Mode (zero server wait!)
     if (isPractice && practiceKey && practiceKey[q.id]) {
@@ -344,6 +414,34 @@ export function Runner({
     pending.current.set(q.id, value);
     setStatus("Saving…");
     void flush();
+  }
+
+  function choose(value: number) {
+    const locked =
+      confirmEachAnswer &&
+      (lockedIds.includes(q.id) || Object.hasOwn(initialAnswers, q.id));
+    if (
+      isReview ||
+      busy ||
+      remaining === 0 ||
+      (isPractice && (feedback[q.id] || pending.current.has(q.id))) ||
+      locked
+    ) {
+      return;
+    }
+
+    if (confirmEachAnswer) {
+      setDrafts((prev) => ({ ...prev, [q.id]: value }));
+      return;
+    }
+
+    commitAnswer(value);
+  }
+
+  function handleConfirmCurrentAnswer() {
+    const staged = drafts[q.id];
+    if (typeof staged !== "number") return;
+    commitAnswer(staged);
   }
 
   function toggleFlagCurrent() {
@@ -648,73 +746,146 @@ export function Runner({
                 })}
               </div>
             ) : (
-              <fieldset
-                className="ex-options-fieldset"
-                disabled={busy || remaining === 0 || !!currentFeedback}
-              >
-                <legend className="sr-only">Choose one answer</legend>
-                <div className="ex-options-list">
-                  {q.options.map((option, i) => {
-                    const selected = answers[q.id] === i;
-                    const isCorrectOpt = currentFeedback?.answer === i;
-                    const isWrongPick =
-                      !!currentFeedback && selected && !isCorrectOpt;
-                    const isStruck = struckSet.has(i) && !currentFeedback;
+              <>
+                <fieldset
+                  className="ex-options-fieldset"
+                  disabled={
+                    busy ||
+                    remaining === 0 ||
+                    !!currentFeedback ||
+                    (confirmEachAnswer &&
+                      (lockedIds.includes(q.id) ||
+                        Object.hasOwn(initialAnswers, q.id)))
+                  }
+                >
+                  <legend className="sr-only">Choose one answer</legend>
+                  <div className="ex-options-list">
+                    {q.options.map((option, i) => {
+                      const isLockedQuestion =
+                        !!currentFeedback ||
+                        (confirmEachAnswer &&
+                          (lockedIds.includes(q.id) ||
+                            Object.hasOwn(initialAnswers, q.id)));
+                      const hasDraft =
+                        confirmEachAnswer &&
+                        !isLockedQuestion &&
+                        Object.hasOwn(drafts, q.id);
+                      const isDraftPick = hasDraft && drafts[q.id] === i;
+                      const selected = hasDraft
+                        ? isDraftPick
+                        : answers[q.id] === i;
+                      const isCorrectOpt = currentFeedback?.answer === i;
+                      const isWrongPick =
+                        !!currentFeedback && selected && !isCorrectOpt;
+                      const isStruck = struckSet.has(i) && !isLockedQuestion;
 
-                    return (
-                      <div
-                        key={i}
-                        className={`ex-option-row${
-                          selected ? " is-selected" : ""
-                        }${isCorrectOpt ? " is-correct" : ""}${
-                          isWrongPick ? " is-wrong" : ""
-                        }${isStruck ? " is-struck" : ""}`}
+                      return (
+                        <div
+                          key={i}
+                          className={`ex-option-row${
+                            selected ? " is-selected" : ""
+                          }${isDraftPick ? " is-draft" : ""}${
+                            isCorrectOpt ? " is-correct" : ""
+                          }${isWrongPick ? " is-wrong" : ""}${
+                            isStruck ? " is-struck" : ""
+                          }`}
+                        >
+                          <label className="ex-option-label">
+                            <input
+                              type="radio"
+                              name={q.id}
+                              checked={selected}
+                              onChange={() => choose(i)}
+                              className="sr-only"
+                            />
+                            <span className="ex-opt-letter">
+                              {String.fromCharCode(65 + i)}
+                            </span>
+                            <span className="ex-opt-text">{option}</span>
+                            {isDraftPick && (
+                              <span className="ex-opt-state is-draft">
+                                Selected
+                              </span>
+                            )}
+                            {isCorrectOpt && (
+                              <span className="ex-opt-state is-correct">
+                                <CheckCircle2 size={16} aria-hidden /> Correct
+                              </span>
+                            )}
+                            {isWrongPick && (
+                              <span className="ex-opt-state is-wrong">
+                                <XCircle size={16} aria-hidden /> Incorrect
+                              </span>
+                            )}
+                          </label>
+                          {!isLockedQuestion && (
+                            <button
+                              type="button"
+                              className={`ex-strike-btn${isStruck ? " is-active" : ""}`}
+                              onClick={() => toggleStrike(i)}
+                              aria-label={
+                                isStruck
+                                  ? `Restore option ${String.fromCharCode(65 + i)}`
+                                  : `Cross out option ${String.fromCharCode(65 + i)}`
+                              }
+                              title={
+                                isStruck ? "Restore option" : "Cross out option"
+                              }
+                            >
+                              <Strikethrough size={15} aria-hidden />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+
+                {/* Inline Confirm Each Answer Bar inside the Question Card */}
+                <div className="ex-q-confirm-bar">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={confirmEachAnswer}
+                    className={`ex-q-confirm-toggle${confirmEachAnswer ? " is-on" : ""}`}
+                    onClick={toggleConfirmEachAnswer}
+                  >
+                    <span
+                      className={`ex-lock-switch is-sm${confirmEachAnswer ? " is-on" : ""}`}
+                      aria-hidden
+                    >
+                      <span className="ex-lock-thumb" />
+                    </span>
+                    <span className="ex-q-confirm-toggle-label">
+                      Confirm each answer
+                    </span>
+                  </button>
+
+                  {confirmEachAnswer &&
+                    (!!currentFeedback ||
+                    lockedIds.includes(q.id) ||
+                    Object.hasOwn(initialAnswers, q.id) ? (
+                      <span className="ex-q-locked-badge">
+                        <Lock size={13} aria-hidden />
+                        Answer locked
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="ex-q-confirm-btn"
+                        disabled={
+                          busy ||
+                          remaining === 0 ||
+                          !Object.hasOwn(drafts, q.id)
+                        }
+                        onClick={handleConfirmCurrentAnswer}
                       >
-                        <label className="ex-option-label">
-                          <input
-                            type="radio"
-                            name={q.id}
-                            checked={selected}
-                            onChange={() => choose(i)}
-                            className="sr-only"
-                          />
-                          <span className="ex-opt-letter">
-                            {String.fromCharCode(65 + i)}
-                          </span>
-                          <span className="ex-opt-text">{option}</span>
-                          {isCorrectOpt && (
-                            <span className="ex-opt-state is-correct">
-                              <CheckCircle2 size={16} aria-hidden /> Correct
-                            </span>
-                          )}
-                          {isWrongPick && (
-                            <span className="ex-opt-state is-wrong">
-                              <XCircle size={16} aria-hidden /> Incorrect
-                            </span>
-                          )}
-                        </label>
-                        {!currentFeedback && (
-                          <button
-                            type="button"
-                            className={`ex-strike-btn${isStruck ? " is-active" : ""}`}
-                            onClick={() => toggleStrike(i)}
-                            aria-label={
-                              isStruck
-                                ? `Restore option ${String.fromCharCode(65 + i)}`
-                                : `Cross out option ${String.fromCharCode(65 + i)}`
-                            }
-                            title={
-                              isStruck ? "Restore option" : "Cross out option"
-                            }
-                          >
-                            <Strikethrough size={15} aria-hidden />
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
+                        <Lock size={14} aria-hidden />
+                        <span>Confirm answer</span>
+                      </button>
+                    ))}
                 </div>
-              </fieldset>
+              </>
             )}
           </article>
 

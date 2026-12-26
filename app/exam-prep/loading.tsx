@@ -21,7 +21,6 @@ export default function ExamPrepLoading() {
         <div className="app-load-topbar">
           <div className="app-skel app-load-circle app-load-menu-only" />
           <div className="app-skel app-load-pill" />
-          <div className="app-skel app-load-toggle" />
           <div className="app-load-top-right">
             <div className="app-skel app-load-circle" />
             <div className="app-skel app-load-circle" />

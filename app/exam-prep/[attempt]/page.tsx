@@ -11,11 +11,14 @@ import { Runner } from "./runner";
 
 export default async function AttemptPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ attempt: string }>;
+  searchParams: Promise<{ confirm?: string }>;
 }) {
   const a = await requireApprovedAccount();
-  const { attempt: id } = await params;
+  const [{ attempt: id }, sp] = await Promise.all([params, searchParams]);
+  const initialConfirmEachAnswer = sp?.confirm === "1";
   if (!z.uuid().safeParse(id).success) notFound();
   const attempt = await transaction((run) =>
     lockedAttempt(run, id, a.id, a.cohort_id),
@@ -80,6 +83,7 @@ export default async function AttemptPage({
         serverNow={serverTime()}
         initialFeedback={feedback}
         initialBookmarks={bookmarks.map((b) => b.question_id)}
+        initialConfirmEachAnswer={initialConfirmEachAnswer}
       />
     </ExamShell>
   );

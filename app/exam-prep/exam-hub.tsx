@@ -81,7 +81,6 @@ export function ExamHub({
   initialReviewMode?: boolean;
 }) {
   const [search, setSearch] = useState("");
-  const [headerMode, setHeaderMode] = useState<"practice" | "exam">("practice");
   const [reviewModeOn, setReviewModeOn] = useState(initialReviewMode);
   const [activeModule, setActiveModule] = useState<string | null>(null);
   const [bookmarkModalOpen, setBookmarkModalOpen] = useState(false);
@@ -90,7 +89,7 @@ export function ExamHub({
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
   const [removingId, setRemovingId] = useState<string | null>(null);
 
-  const effectiveMode: StudyMode = reviewModeOn ? "review" : headerMode;
+  const effectiveMode: StudyMode = reviewModeOn ? "review" : "practice";
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -101,11 +100,6 @@ export function ExamHub({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [bookmarkModalOpen]);
-
-  const handleSelectHeaderMode = (next: "practice" | "exam") => {
-    setHeaderMode(next);
-    setReviewModeOn(false);
-  };
 
   const handleRemoveBookmark = async (questionId: string) => {
     setRemovingId(questionId);
@@ -156,54 +150,12 @@ export function ExamHub({
     </label>
   );
 
-  const modeToggle = (
-    <div
-      className="ex-hdr-mode-toggle"
-      role="group"
-      aria-label="Active study mode"
-    >
-      <button
-        type="button"
-        aria-pressed={!reviewModeOn && headerMode === "practice"}
-        className={`ex-hdr-mode-btn${!reviewModeOn && headerMode === "practice" ? " is-active" : ""}`}
-        onClick={() => handleSelectHeaderMode("practice")}
-      >
-        <CheckCircle2
-          size={11}
-          strokeWidth={2.3}
-          className="ex-mode-ico"
-          aria-hidden
-        />
-        <span>Trial</span>
-      </button>
-      <button
-        type="button"
-        aria-pressed={!reviewModeOn && headerMode === "exam"}
-        className={`ex-hdr-mode-btn${!reviewModeOn && headerMode === "exam" ? " is-active" : ""}`}
-        onClick={() => handleSelectHeaderMode("exam")}
-      >
-        <Timer
-          size={11}
-          strokeWidth={2.3}
-          className="ex-mode-ico"
-          aria-hidden
-        />
-        <span>Exam</span>
-      </button>
-    </div>
-  );
-
   return (
     <ExamShell
       role={role}
       heroGradient
       notifications={notifications}
-      headerControls={
-        <>
-          <div className="ex-hdr-search-slot">{searchInput}</div>
-          {modeToggle}
-        </>
-      }
+      headerControls={<div className="ex-hdr-search-slot">{searchInput}</div>}
     >
       <div className="ex-page">
         {activeModule ? (

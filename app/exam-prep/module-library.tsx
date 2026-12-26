@@ -11,7 +11,6 @@ import {
   Folder,
   FolderOpen,
   GraduationCap,
-  Hash,
   Layers,
   Lock,
   Search,
@@ -680,37 +679,18 @@ function SessionSetupModal({
 }) {
   const [state, action, pending] = useActionState(startSession, {});
   const maxSelectable = Math.min(150, Math.max(1, selection.available));
-  const [selectionMode, setSelectionMode] = useState<"quantity" | "range">(
-    "quantity",
-  );
   const [count, setCount] = useState<number>(Math.min(10, maxSelectable));
-  const [lockOrder, setLockOrder] = useState<boolean>(false);
-  const [rangeStart, setRangeStart] = useState<string>("1");
-  const [rangeEnd, setRangeEnd] = useState<string>(
-    String(Math.min(20, maxSelectable)),
-  );
+  const [shuffleQuestions, setShuffleQuestions] = useState<boolean>(true);
+  const [confirmEachAnswer, setConfirmEachAnswer] = useState<boolean>(false);
   const [minutes, setMinutes] = useState<number>(
     Math.max(5, Math.min(240, Math.ceil(Math.min(10, maxSelectable) * 1.5))),
   );
 
-  const parsedStart = parseInt(rangeStart, 10);
-  const parsedEnd = parseInt(rangeEnd, 10);
-  const rangeValid =
-    !Number.isNaN(parsedStart) &&
-    !Number.isNaN(parsedEnd) &&
-    parsedStart >= 1 &&
-    parsedEnd <= selection.available &&
-    parsedEnd >= parsedStart &&
-    parsedEnd - parsedStart + 1 <= 150;
-  const rangeCount = rangeValid ? parsedEnd - parsedStart + 1 : 0;
-
-  const effectiveCount = selectionMode === "range" ? rangeCount : count;
   const canStart =
     selection.available > 0 &&
     !pending &&
-    (selectionMode === "quantity"
-      ? count >= 1 && count <= maxSelectable
-      : rangeValid);
+    count >= 1 &&
+    count <= maxSelectable;
 
   const applyQuantity = (nextQty: number) => {
     const clamped = Math.max(1, Math.min(maxSelectable, nextQty));
@@ -767,15 +747,18 @@ function SessionSetupModal({
               <input type="hidden" name="mode" value={mode} />
               <input type="hidden" name="module" value={selection.module} />
               <input type="hidden" name="course" value={selection.courseId} />
-              <input
-                type="hidden"
-                name="selectionMode"
-                value={selectionMode}
-              />
+              <input type="hidden" name="selectionMode" value="quantity" />
               <input
                 type="hidden"
                 name="lockOrder"
-                value={lockOrder ? "true" : "false"}
+                value={shuffleQuestions ? "false" : "true"}
+              />
+              <input
+                type="hidden"
+                name="confirmAnswers"
+                value={
+                  mode !== "review" && confirmEachAnswer ? "true" : "false"
+                }
               />
               <input type="hidden" name="topic" value="" />
               <input type="hidden" name="filter" value="all" />
@@ -821,158 +804,121 @@ function SessionSetupModal({
                 </div>
               </div>
 
-              {/* Selection Method Pill Control */}
+              {/* Quantity Selection Only */}
               <div className="ex-setup-group">
-                <div className="ex-setup-row-head">
-                  <span className="ex-setup-label">Questions</span>
+                <span className="ex-setup-label">Number of questions</span>
+                <div className="ex-setup-panel">
                   <div
-                    className="ex-pill-seg is-compact"
-                    role="tablist"
-                    aria-label="Selection method"
+                    className="ex-preset-grid"
+                    role="group"
+                    aria-label="Question count presets"
                   >
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={selectionMode === "quantity"}
-                      className={`ex-pill-seg-btn${selectionMode === "quantity" ? " is-active" : ""}`}
-                      onClick={() => setSelectionMode("quantity")}
-                    >
-                      <Shuffle size={12} aria-hidden />
-                      <span>Quantity</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={selectionMode === "range"}
-                      className={`ex-pill-seg-btn${selectionMode === "range" ? " is-active" : ""}`}
-                      onClick={() => setSelectionMode("range")}
-                    >
-                      <Hash size={12} aria-hidden />
-                      <span>Range</span>
-                    </button>
+                    {PRESET_COUNTS.map((n) => {
+                      const unavailable = n > selection.available;
+                      return (
+                        <button
+                          key={n}
+                          type="button"
+                          disabled={unavailable}
+                          aria-pressed={count === n && !unavailable}
+                          className={`ex-preset-btn tabular${count === n && !unavailable ? " is-active" : ""}`}
+                          onClick={() => applyQuantity(n)}
+                        >
+                          {n}
+                        </button>
+                      );
+                    })}
+                    {!(PRESET_COUNTS as readonly number[]).includes(
+                      maxSelectable,
+                    ) && (
+                      <button
+                        type="button"
+                        aria-pressed={count === maxSelectable}
+                        className={`ex-preset-btn tabular${count === maxSelectable ? " is-active" : ""}`}
+                        onClick={() => applyQuantity(maxSelectable)}
+                      >
+                        All ({maxSelectable})
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="ex-custom-count-row">
+                    <label htmlFor="exCustomCount">Custom</label>
+                    <input
+                      id="exCustomCount"
+                      type="number"
+                      name="count"
+                      aria-label="Questions"
+                      value={count}
+                      min={1}
+                      max={maxSelectable}
+                      onChange={(e) => {
+                        const n = parseInt(e.target.value, 10);
+                        if (!Number.isNaN(n)) applyQuantity(n);
+                      }}
+                    />
                   </div>
                 </div>
+              </div>
 
-                {selectionMode === "quantity" ? (
-                  <div className="ex-setup-panel">
-                    <div
-                      className="ex-preset-grid"
-                      role="group"
-                      aria-label="Question count presets"
+              {/* Separate Session Options Section Below Questions */}
+              <div className="ex-setup-group">
+                <span className="ex-setup-label">Session options</span>
+                <div className="ex-options-stack">
+                  <button
+                    type="button"
+                    className={`ex-lock-row${shuffleQuestions ? " is-locked" : ""}`}
+                    role="switch"
+                    aria-checked={shuffleQuestions}
+                    onClick={() => setShuffleQuestions((v) => !v)}
+                  >
+                    <span className="ex-lock-ico" aria-hidden>
+                      <Shuffle size={14} />
+                    </span>
+                    <span className="ex-lock-copy">
+                      <b>Shuffle questions</b>
+                      <small>
+                        {shuffleQuestions
+                          ? "Questions appear in a randomized order"
+                          : "Questions stay in their original order"}
+                      </small>
+                    </span>
+                    <span
+                      className={`ex-lock-switch${shuffleQuestions ? " is-on" : ""}`}
+                      aria-hidden
                     >
-                      {PRESET_COUNTS.map((n) => {
-                        const unavailable = n > selection.available;
-                        return (
-                          <button
-                            key={n}
-                            type="button"
-                            disabled={unavailable}
-                            aria-pressed={count === n && !unavailable}
-                            className={`ex-preset-btn tabular${count === n && !unavailable ? " is-active" : ""}`}
-                            onClick={() => applyQuantity(n)}
-                          >
-                            {n}
-                          </button>
-                        );
-                      })}
-                      {!(PRESET_COUNTS as readonly number[]).includes(
-                        maxSelectable,
-                      ) && (
-                        <button
-                          type="button"
-                          aria-pressed={count === maxSelectable}
-                          className={`ex-preset-btn tabular${count === maxSelectable ? " is-active" : ""}`}
-                          onClick={() => applyQuantity(maxSelectable)}
-                        >
-                          All ({maxSelectable})
-                        </button>
-                      )}
-                    </div>
+                      <span className="ex-lock-thumb" />
+                    </span>
+                  </button>
 
-                    <div className="ex-custom-count-row">
-                      <label htmlFor="exCustomCount">Custom</label>
-                      <input
-                        id="exCustomCount"
-                        type="number"
-                        name="count"
-                        aria-label="Questions"
-                        value={count}
-                        min={1}
-                        max={maxSelectable}
-                        onChange={(e) => {
-                          const n = parseInt(e.target.value, 10);
-                          if (!Number.isNaN(n)) applyQuantity(n);
-                        }}
-                      />
-                    </div>
-
-                    {/* Lock Question Order Toggle */}
+                  {mode !== "review" && (
                     <button
                       type="button"
-                      className={`ex-lock-row${lockOrder ? " is-locked" : ""}`}
+                      className={`ex-lock-row${confirmEachAnswer ? " is-locked" : ""}`}
                       role="switch"
-                      aria-checked={lockOrder}
-                      onClick={() => setLockOrder((v) => !v)}
+                      aria-checked={confirmEachAnswer}
+                      onClick={() => setConfirmEachAnswer((v) => !v)}
                     >
                       <span className="ex-lock-ico" aria-hidden>
-                        {lockOrder ? (
-                          <Lock size={14} />
-                        ) : (
-                          <Shuffle size={14} />
-                        )}
+                        <Lock size={14} />
                       </span>
                       <span className="ex-lock-copy">
-                        <b>Lock question order</b>
-                        <small>{lockOrder ? "Sequential" : "Shuffled"}</small>
+                        <b>Confirm each answer</b>
+                        <small>
+                          {confirmEachAnswer
+                            ? "Tap Confirm to lock your answer on each question"
+                            : "Answers lock immediately when you pick an option"}
+                        </small>
                       </span>
                       <span
-                        className={`ex-lock-switch${lockOrder ? " is-on" : ""}`}
+                        className={`ex-lock-switch${confirmEachAnswer ? " is-on" : ""}`}
                         aria-hidden
                       >
                         <span className="ex-lock-thumb" />
                       </span>
                     </button>
-                  </div>
-                ) : (
-                  <div className="ex-setup-panel">
-                    <div className="ex-range-row">
-                      <label className="ex-range-field">
-                        <span>From</span>
-                        <input
-                          type="number"
-                          name="rangeStart"
-                          min={1}
-                          max={selection.available}
-                          value={rangeStart}
-                          onChange={(e) => setRangeStart(e.target.value)}
-                        />
-                      </label>
-                      <label className="ex-range-field">
-                        <span>To</span>
-                        <input
-                          type="number"
-                          name="rangeEnd"
-                          min={1}
-                          max={selection.available}
-                          value={rangeEnd}
-                          onChange={(e) => setRangeEnd(e.target.value)}
-                        />
-                      </label>
-                    </div>
-                    <input
-                      type="hidden"
-                      name="count"
-                      value={Math.max(1, rangeCount)}
-                    />
-                    <div
-                      className={`ex-range-summary tabular${rangeValid ? "" : " is-invalid"}`}
-                    >
-                      {rangeValid
-                        ? `Q${parsedStart}–Q${parsedEnd} · ${rangeCount} ${rangeCount === 1 ? "question" : "questions"}`
-                        : `Enter 1–${selection.available} (max 150)`}
-                    </div>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
 
               {/* Exam Timer */}
@@ -1038,10 +984,10 @@ function SessionSetupModal({
                     {pending
                       ? "Starting…"
                       : mode === "exam"
-                        ? `Start Exam · ${effectiveCount}Q`
+                        ? `Start Exam · ${count}Q`
                         : mode === "review"
-                          ? `Open Review · ${effectiveCount}Q`
-                          : `Begin Trial · ${effectiveCount}Q`}
+                          ? `Open Review · ${count}Q`
+                          : `Begin Trial · ${count}Q`}
                   </span>
                   <ArrowRight size={15} aria-hidden />
                 </button>

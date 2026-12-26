@@ -214,7 +214,10 @@ export async function startSession(
     );
     return row.id;
   });
-  if (id) redirect("/exam-prep/" + id);
+  const confirmAnswers = form.get("confirmAnswers") === "true";
+  if (id) {
+    redirect("/exam-prep/" + id + (confirmAnswers ? "?confirm=1" : ""));
+  }
   return { error };
 }
 
