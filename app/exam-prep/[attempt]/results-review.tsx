@@ -100,8 +100,8 @@ export function ResultsReview({
             Your submission has been recorded. Your administrator will release
             scores and answer explanations after the assessment window closes.
           </p>
-          <Link href="/exam-prep?tab=live" className="adm-btn-primary">
-            Return to Live Assessments
+          <Link href="/exam-prep" className="adm-btn-primary">
+            Return to Exam Prep
           </Link>
         </section>
       )}
@@ -131,7 +131,7 @@ export function ResultsReview({
               <RotateCcw size={15} aria-hidden />
               Start another session
             </Link>
-            <Link href="/exam-prep?tab=review" className="ex-ghost-btn">
+            <Link href="/exam-prep?mode=review" className="ex-ghost-btn">
               Open Review Mode
             </Link>
           </div>

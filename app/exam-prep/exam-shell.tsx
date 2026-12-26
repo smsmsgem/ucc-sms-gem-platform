@@ -4,9 +4,11 @@ import {
   Activity,
   Award,
   BarChart3,
+  Bell,
   Book,
   BookOpen,
   Calendar,
+  CalendarClock,
   Check,
   CheckSquare,
   ChevronRight,
@@ -14,13 +16,13 @@ import {
   Compass,
   Download,
   FileText,
+  GraduationCap,
   Home,
   Info,
   Layers,
   LayoutGrid,
   LogOut,
   Menu,
-  Moon,
   Palette,
   PenLine,
   Play,
@@ -37,8 +39,6 @@ import {
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
-  PALETTE_LIST,
-  PALETTES,
   applyPaletteToDocument,
   readStoredPalette,
   writeStoredPalette,
@@ -46,8 +46,17 @@ import {
 } from "../../lib/palettes";
 import type { Role } from "../../lib/session";
 import { logout } from "../actions";
+import { ThemePickerModal } from "./theme-modal";
 
 const PALETTE_EVENT = "mms-palette-change";
+
+export type ExamNotification = {
+  id: string;
+  kind: "announcement" | "exam" | "assignment";
+  title: string;
+  meta: string;
+  href: string;
+};
 
 function subscribePalette(onStoreChange: () => void) {
   if (typeof window === "undefined") return () => {};
@@ -94,7 +103,7 @@ const SIDEBAR_SECTIONS: NavSection[] = [
     collapsible: false,
     links: [
       { slug: "dashboard", label: "Home", href: "/planner?page=dashboard", icon: Home },
-      { slug: "exam-prep", label: "Exam Prep", href: "/exam-prep", icon: BookOpen, isNextLink: true },
+      { slug: "exam-prep", label: "Exam Prep", href: "/exam-prep", icon: GraduationCap, isNextLink: true },
       { slug: "academicworld", label: "Academic World", href: "/planner?page=academicworld", icon: Compass },
       { slug: "academics", label: "My Timetable", href: "/planner?page=academics", icon: Calendar },
       { slug: "classes", label: "My Classes", href: "/planner?page=classes", icon: Clock },
@@ -107,7 +116,7 @@ const SIDEBAR_SECTIONS: NavSection[] = [
     collapsible: true,
     defaultOpen: true,
     links: [
-      { slug: "learning", label: "Learning Studio", href: "/planner?page=learning", icon: Target },
+      { slug: "learning", label: "Learning Studio", href: "/planner?page=learning", icon: BookOpen },
       { slug: "revision", label: "Revision room", href: "/planner?page=revision", icon: RotateCcw },
       { slug: "questions", label: "Past questions", href: "/planner?page=questions", icon: FileText },
       { slug: "visualboard", label: "Visual Study Board", href: "/planner?page=visualboard", icon: LayoutGrid },
@@ -167,18 +176,26 @@ const SIDEBAR_SECTIONS: NavSection[] = [
 const MOBILE_DOCK_ITEMS: NavEntry[] = [
   { slug: "dashboard", label: "Home", href: "/planner?page=dashboard", icon: Home },
   { slug: "academics", label: "Timetable", href: "/planner?page=academics", icon: Calendar },
-  { slug: "learning", label: "Study", href: "/planner?page=learning", icon: Target },
+  { slug: "learning", label: "Study", href: "/planner?page=learning", icon: BookOpen },
   { slug: "pbl", label: "PBL", href: "/planner?page=pbl", icon: Users },
-  { slug: "exam-prep", label: "Exam Prep", href: "/exam-prep", icon: BookOpen, isNextLink: true },
+  { slug: "exam-prep", label: "Exam Prep", href: "/exam-prep", icon: GraduationCap, isNextLink: true },
 ];
 
 export function ExamShell({
   role,
   focusMode = false,
+  heroGradient = false,
+  notifications = [],
+  headerControls,
+  mobileHeaderExtra,
   children,
 }: {
   role: Role;
   focusMode?: boolean;
+  heroGradient?: boolean;
+  notifications?: ExamNotification[];
+  headerControls?: React.ReactNode;
+  mobileHeaderExtra?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const paletteKey = useSyncExternalStore(
@@ -189,6 +206,7 @@ export function ExamShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [themeModalOpen, setThemeModalOpen] = useState(false);
+  const [notifModalOpen, setNotifModalOpen] = useState(false);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
     study: true,
     pbl: false,
@@ -197,7 +215,7 @@ export function ExamShell({
   });
 
   const showAdmin = role === "admin" || role === "super_admin";
-  const activePalette = PALETTES[paletteKey];
+  const notifCount = notifications.length;
 
   useEffect(() => {
     applyPaletteToDocument(paletteKey);
@@ -216,10 +234,20 @@ export function ExamShell({
       if (event.key === "Escape") {
         setMobileOpen(false);
         setThemeModalOpen(false);
+        setNotifModalOpen(false);
+      }
+    };
+    const onResize = () => {
+      if (!window.matchMedia("(max-width: 1024px)").matches) {
+        setMobileOpen(false);
       }
     };
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    window.addEventListener("resize", onResize);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("resize", onResize);
+    };
   }, []);
 
   const handleChoosePalette = (key: PaletteKey) => {
@@ -252,7 +280,7 @@ export function ExamShell({
 
   return (
     <div
-      className={`adm-layout ex-shell${sidebarCollapsed ? " is-collapsed" : ""}`}
+      className={`adm-layout ex-shell${heroGradient ? " is-dashboard ex-hub" : ""}${sidebarCollapsed ? " is-collapsed" : ""}`}
     >
       <a className="skip" href="#main">
         Skip to content
@@ -397,32 +425,64 @@ export function ExamShell({
       </aside>
 
       <div className="adm-main-wrap">
-        <header className="adm-topbar ex-topbar">
-          <div className="adm-top-left">
-            <button
-              type="button"
-              className="adm-top-circle adm-menu-btn"
-              onClick={toggleMenu}
-              aria-label={mobileOpen ? "Close menu" : "Toggle menu"}
-              aria-controls="examSidebar"
-              aria-expanded={mobileOpen || !sidebarCollapsed}
-            >
-              <Menu size={19} aria-hidden />
-            </button>
-            <span className="ex-topbar-title">Exam Prep</span>
+        <header
+          className={`adm-topbar ex-topbar${headerControls ? " has-controls" : ""}`}
+        >
+          <div className="ex-topbar-row">
+            <div className="adm-top-left ex-top-left">
+              <button
+                type="button"
+                className="adm-top-circle adm-menu-btn"
+                onClick={toggleMenu}
+                aria-label={mobileOpen ? "Close menu" : "Toggle menu"}
+                aria-controls="examSidebar"
+                aria-expanded={mobileOpen || !sidebarCollapsed}
+              >
+                <Menu size={19} aria-hidden />
+              </button>
+              {headerControls ? (
+                <div className="ex-header-controls">{headerControls}</div>
+              ) : (
+                !heroGradient && (
+                  <span className="ex-topbar-title">Exam Prep</span>
+                )
+              )}
+            </div>
+
+            <div className="adm-top-right">
+              <button
+                type="button"
+                className="adm-top-circle"
+                onClick={() => setThemeModalOpen(true)}
+                aria-label="Choose theme"
+                aria-haspopup="dialog"
+              >
+                <Palette size={19} aria-hidden />
+              </button>
+              <button
+                type="button"
+                className="adm-top-circle adm-bell-btn"
+                onClick={() => setNotifModalOpen(true)}
+                aria-label={
+                  notifCount
+                    ? `Notifications (${notifCount} updates)`
+                    : "Notifications"
+                }
+                aria-haspopup="dialog"
+              >
+                <Bell size={19} aria-hidden />
+                {notifCount > 0 && (
+                  <span className="adm-bell-badge">
+                    {notifCount > 99 ? "99+" : notifCount}
+                  </span>
+                )}
+              </button>
+            </div>
           </div>
 
-          <div className="adm-top-right">
-            <button
-              type="button"
-              className="adm-top-circle"
-              onClick={() => setThemeModalOpen(true)}
-              aria-label="Choose theme"
-              aria-haspopup="dialog"
-            >
-              <Palette size={19} aria-hidden />
-            </button>
-          </div>
+          {mobileHeaderExtra && (
+            <div className="ex-topbar-mobile-extra">{mobileHeaderExtra}</div>
+          )}
         </header>
 
         <main id="main" className="adm-content ex-main-content">
@@ -464,99 +524,88 @@ export function ExamShell({
         })}
       </nav>
 
+      {/* Home-Synced Theme Picker Modal */}
       {themeModalOpen && (
+        <ThemePickerModal
+          titleId="exThemeTitle"
+          paletteKey={paletteKey}
+          onChoose={handleChoosePalette}
+          onClose={() => setThemeModalOpen(false)}
+        />
+      )}
+
+      {/* Notifications Modal (synced with Home & Admin Console) */}
+      {notifModalOpen && (
         <div
           className="adm-modal-overlay"
           role="dialog"
           aria-modal="true"
-          aria-labelledby="exThemeTitle"
+          aria-labelledby="exNotifTitle"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setThemeModalOpen(false);
+            if (e.target === e.currentTarget) setNotifModalOpen(false);
           }}
         >
-          <div className="adm-theme-modal">
-            <header className="adm-theme-banner">
+          <div className="adm-notif-modal">
+            <div className="adm-notif-head">
               <div>
-                <h2 id="exThemeTitle">Choose a theme</h2>
+                <h2 id="exNotifTitle">Notifications</h2>
                 <p>
-                  {activePalette.name} ·{" "}
-                  {activePalette.mode === "light" ? "Light" : "Dark"}
+                  {notifCount
+                    ? `${notifCount} class ${notifCount === 1 ? "update" : "updates"}`
+                    : "You are all caught up"}
                 </p>
               </div>
               <button
                 type="button"
-                className="adm-modal-close on-banner"
-                onClick={() => setThemeModalOpen(false)}
-                aria-label="Close themes"
+                className="adm-modal-close"
+                onClick={() => setNotifModalOpen(false)}
+                aria-label="Close notifications"
               >
                 <X size={18} aria-hidden />
               </button>
-            </header>
+            </div>
 
-            <div className="adm-theme-body">
-              {(["light", "dark"] as const).map((mode) => (
-                <fieldset key={mode} className="adm-palette-group">
-                  <legend>
-                    <span className="adm-legend-ico" aria-hidden>
-                      {mode === "light" ? <Sun size={14} /> : <Moon size={14} />}
+            <div className="adm-notif-list">
+              {notifications.length ? (
+                notifications.map((item) => (
+                  <Link
+                    key={item.id}
+                    href={item.href}
+                    prefetch={false}
+                    className="adm-notif-row"
+                    onClick={() => setNotifModalOpen(false)}
+                  >
+                    <span className="adm-notif-ico" aria-hidden>
+                      {item.kind === "announcement" ? (
+                        <Bell size={17} />
+                      ) : (
+                        <CalendarClock size={17} />
+                      )}
                     </span>
-                    {mode === "light" ? "Light themes" : "Dark themes"}
-                  </legend>
-                  <div className="adm-palette-grid">
-                    {PALETTE_LIST.filter((p) => p.mode === mode).map((p) => {
-                      const selected = paletteKey === p.key;
-                      return (
-                        <button
-                          key={p.key}
-                          type="button"
-                          className={`adm-palette-card${selected ? " is-selected" : ""}`}
-                          onClick={() => handleChoosePalette(p.key)}
-                          aria-pressed={selected}
-                        >
-                          <span
-                            className="adm-palette-preview"
-                            style={{ background: p.bg, borderColor: p.line }}
-                            aria-hidden
-                          >
-                            <i className="adm-pp-pill" style={{ background: p.accent }} />
-                            <i
-                              className="adm-pp-wide"
-                              style={{
-                                background: `linear-gradient(125deg, ${p.word}, ${p.accent})`,
-                              }}
-                            />
-                            <i
-                              className="adm-pp-half"
-                              style={{ background: p.surface, borderColor: p.line }}
-                            />
-                            <i
-                              className="adm-pp-half"
-                              style={{ background: p.soft, borderColor: p.line }}
-                            />
-                          </span>
-                          <span className="adm-palette-meta">
-                            <span>{p.name}</span>
-                            {selected && (
-                              <span className="adm-palette-check" aria-hidden>
-                                <Check size={12} strokeWidth={3} />
-                              </span>
-                            )}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-              ))}
-              <div className="adm-theme-foot">
-                <button
-                  type="button"
-                  className="adm-btn-primary"
-                  onClick={() => setThemeModalOpen(false)}
-                >
-                  Done
-                </button>
-              </div>
+                    <span className="adm-notif-copy">
+                      <b>{item.title}</b>
+                      <small>{item.meta}</small>
+                    </span>
+                    <ChevronRight size={15} className="adm-notif-arrow" aria-hidden />
+                  </Link>
+                ))
+              ) : (
+                <div className="adm-notif-empty">
+                  <b>All clear</b>
+                  <p>No class notices or upcoming deadlines right now.</p>
+                </div>
+              )}
+            </div>
+
+            <div className="adm-notif-foot">
+              <Link
+                href="/planner?page=assignments"
+                prefetch={false}
+                className="adm-btn-primary adm-full-btn"
+                onClick={() => setNotifModalOpen(false)}
+              >
+                View Assignments &amp; Exams
+              </Link>
             </div>
           </div>
         </div>

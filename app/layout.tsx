@@ -8,5 +8,15 @@ const appTitle = envName && !/saint\s*alice/i.test(envName) ? envName : 'My Medi
 export const metadata: Metadata = { title: appTitle };
 
 export default function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body>{children}<InstallWorker /></body></html>;
+  return (
+    <html lang="en">
+      <head>
+        <script src="/saint-alice-cleanup.js" async />
+      </head>
+      <body>
+        {children}
+        <InstallWorker />
+      </body>
+    </html>
+  );
 }

@@ -7,10 +7,17 @@ const baseCsp = isPreviewSandbox
 
 const config: NextConfig = {
   ...(process.env.VERCEL ? {} : { output: 'standalone' }),
+  allowedDevOrigins: [
+    '**.run.app',
+    '*.run.app',
+    'aistudio.google.com',
+    '**.google.com',
+    '127.0.0.1',
+  ],
   experimental: {
     serverActions: {
       bodySizeLimit: '4mb',
-      allowedOrigins: ['*.run.app', 'localhost:3000', '127.0.0.1:3000'],
+      allowedOrigins: ['**.run.app', '*.run.app', 'localhost:3000', '127.0.0.1:3000'],
     },
   },
   serverExternalPackages: ['@electric-sql/pglite', '@node-rs/argon2', 'pg', 'pdf-parse'],
@@ -25,6 +32,11 @@ const config: NextConfig = {
       headers: [
         { key: 'X-Content-Type-Options', value: 'nosniff' },
         { key: 'Referrer-Policy', value: 'same-origin' },
+      ],
+    }, {
+      source: '/saint-alice-sw.js',
+      headers: [
+        { key: 'Cache-Control', value: 'no-store, no-cache, must-revalidate' },
       ],
     }, {
       source: '/((?!planner(?:/|$)).*)',

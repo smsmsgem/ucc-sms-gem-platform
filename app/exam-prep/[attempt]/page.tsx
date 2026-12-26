@@ -29,11 +29,19 @@ export default async function AttemptPage({
   const result = grade(attempt.questions, attempt.answers, attempt.grading);
   const canReview = !!attempt.submitted_at && attempt.results_released;
 
+  // Already-answered feedback for Trial Mode
   const feedback: Record<string, { answer: number; explanation: string }> = {};
+  // Full answer key ONLY for Trial Mode (enables 0ms instant feedback on click; NEVER sent in Exam/Live modes)
+  const practiceKey:
+    | Record<string, { answer: number; explanation: string }>
+    | undefined = attempt.mode === "practice" ? {} : undefined;
+
   if (attempt.mode === "practice") {
     for (const q of attempt.questions) {
+      const entry = { answer: q.answer, explanation: q.explanation };
+      if (practiceKey) practiceKey[q.id] = entry;
       if (Object.hasOwn(attempt.answers, q.id)) {
-        feedback[q.id] = { answer: q.answer, explanation: q.explanation };
+        feedback[q.id] = entry;
       }
     }
   }
@@ -61,7 +69,10 @@ export default async function AttemptPage({
         title={attempt.title}
         mode={attempt.mode}
         questions={studentQuestions(attempt.questions)}
-        reviewQuestions={attempt.mode === "review" ? attempt.questions : undefined}
+        reviewQuestions={
+          attempt.mode === "review" ? attempt.questions : undefined
+        }
+        practiceKey={practiceKey}
         initialAnswers={attempt.answers}
         deadline={
           attempt.deadline ? new Date(attempt.deadline).toISOString() : null

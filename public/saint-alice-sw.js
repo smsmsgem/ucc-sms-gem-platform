@@ -1,19 +1,26 @@
-const cacheName = 'saint-alice-static-v3';
+const cacheName = 'saint-alice-static-v4';
 const offlinePage = '/saint-alice-offline.html';
+
+function isDevOrPreviewOrigin() {
+  const host = self.location.hostname;
+  return host === 'localhost' || host === '127.0.0.1' || host.endsWith('.run.app');
+}
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches
-      .open(cacheName)
-      .then(cache =>
-        cache.addAll([
-          offlinePage,
-          '/saint-alice-reconnect.js',
-          '/saint-alice-192.png',
-          '/saint-alice-512.png',
-        ]),
-      )
-      .then(() => self.skipWaiting()),
+    (isDevOrPreviewOrigin()
+      ? Promise.resolve()
+      : caches
+          .open(cacheName)
+          .then(cache =>
+            cache.addAll([
+              offlinePage,
+              '/saint-alice-reconnect.js',
+              '/saint-alice-192.png',
+              '/saint-alice-512.png',
+            ]),
+          )
+    ).then(() => self.skipWaiting()),
   );
 });
 
@@ -24,7 +31,7 @@ self.addEventListener('activate', event => {
       .then(keys =>
         Promise.all(
           keys
-            .filter(key => key !== cacheName)
+            .filter(key => isDevOrPreviewOrigin() || key !== cacheName)
             .map(key => caches.delete(key)),
         ),
       )
@@ -33,6 +40,7 @@ self.addEventListener('activate', event => {
 });
 
 self.addEventListener('fetch', event => {
+  if (isDevOrPreviewOrigin()) return;
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;

@@ -66,6 +66,13 @@ export async function plannerHtml(account: { namespace: string; name: string; ad
         root.classList.remove('planner-booting', 'planner-boot-subpage');
         document.getElementById('plannerBootSkeleton')?.remove();
       }, 3500);
+      try {
+        const h = location.hostname;
+        if (h === 'localhost' || h === '127.0.0.1' || h.endsWith('.run.app')) {
+          if ('caches' in window) caches.keys().then(ks => ks.forEach(k => caches.delete(k))).catch(() => {});
+          if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {});
+        }
+      } catch {}
     })();
     const localStorage = {
       getItem(key) { return plannerStorage.getItem(plannerPrefix + key); },

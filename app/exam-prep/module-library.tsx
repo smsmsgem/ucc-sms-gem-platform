@@ -3,20 +3,31 @@
 import {
   ArrowLeft,
   ArrowRight,
-  Bookmark,
-  CheckCircle2,
+  Check,
+  ChevronDown,
   Clock,
   Eye,
+  Folder,
+  FolderOpen,
   GraduationCap,
   Hash,
   Layers,
   Search,
   Shuffle,
+  SlidersHorizontal,
   Star,
   Timer,
+  CheckCircle2,
   X,
 } from "lucide-react";
-import { useActionState, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  useActionState,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { startSession } from "./actions";
 
 export type ExamCourse = {
@@ -26,18 +37,19 @@ export type ExamCourse = {
   available: number;
 };
 
-export type ExamTopic = {
-  course_id: string;
-  topic: string;
-};
-
-type StudyMode = "practice" | "exam" | "review";
-type LibraryView = "module" | "discipline";
-type SortKey = "starred" | "az" | "most";
+export type StudyMode = "practice" | "exam" | "review";
+type SortKey = "starred" | "az" | "most" | "starred_only";
 
 const FAV_KEY = "mms-exam-fav-modules";
 const FAV_EVENT = "mms-exam-fav-change";
-const PRESET_COUNTS = [5, 10, 20, 30, 50, 100] as const;
+const PRESET_COUNTS = [10, 20, 30, 50, 75, 100, 150] as const;
+
+const SORT_OPTIONS: { value: SortKey; label: string; desc: string }[] = [
+  { value: "starred", label: "Starred first", desc: "Pinned folders at the top" },
+  { value: "az", label: "A to Z", desc: "Alphabetical module order" },
+  { value: "most", label: "Most questions", desc: "Largest question pools first" },
+  { value: "starred_only", label: "Starred only", desc: "Show only pinned modules" },
+];
 
 function subscribeFavorites(onStoreChange: () => void) {
   if (typeof window === "undefined") return () => {};
@@ -65,7 +77,7 @@ function getServerFavoritesRaw(): string {
   return "[]";
 }
 
-const MODULE_ACCENTS = [
+const FOLDER_ACCENTS = [
   "#c83e7b",
   "#2563eb",
   "#0f766e",
@@ -81,27 +93,38 @@ function accentFor(label: string) {
   for (let i = 0; i < label.length; i++) {
     hash = (hash * 31 + label.charCodeAt(i)) >>> 0;
   }
-  return MODULE_ACCENTS[hash % MODULE_ACCENTS.length];
+  return FOLDER_ACCENTS[hash % FOLDER_ACCENTS.length];
 }
 
 export function ModuleLibrary({
   courses,
-  topics,
-  presetMode,
+  search,
+  onClearSearch,
+  activeMode,
+  activeModule,
+  onSelectModule,
+  reviewModeOn = false,
+  onToggleReviewMode,
 }: {
   courses: ExamCourse[];
-  topics: ExamTopic[];
-  presetMode?: StudyMode | null;
+  search: string;
+  onClearSearch: () => void;
+  activeMode: StudyMode;
+  activeModule: string | null;
+  onSelectModule: (moduleName: string | null) => void;
+  reviewModeOn?: boolean;
+  onToggleReviewMode?: () => void;
 }) {
-  const [view, setView] = useState<LibraryView>("module");
-  const [search, setSearch] = useState("");
   const [sort, setSort] = useState<SortKey>("starred");
-  const [activeModule, setActiveModule] = useState<string | null>(null);
+  const [filterMenuOpen, setFilterMenuOpen] = useState(false);
+  const filterMenuRef = useRef<HTMLDivElement | null>(null);
+
   const favoritesRaw = useSyncExternalStore(
     subscribeFavorites,
     readFavoritesRaw,
     getServerFavoritesRaw,
   );
+
   const favorites = useMemo(() => {
     try {
       const parsed = JSON.parse(favoritesRaw);
@@ -113,25 +136,36 @@ export function ModuleLibrary({
     }
   }, [favoritesRaw]);
 
-  // Selection flow: Pick module -> pick discipline -> pick mode -> configure quantity/range -> start
   const [selection, setSelection] = useState<{
     module: string;
     courseId: string;
     disciplineLabel: string;
     available: number;
   } | null>(null);
-  const [chosenMode, setChosenMode] = useState<StudyMode | null>(null);
+  const [modalMode, setModalMode] = useState<StudyMode>(activeMode);
 
   useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (
+        filterMenuRef.current &&
+        !filterMenuRef.current.contains(e.target as Node)
+      ) {
+        setFilterMenuOpen(false);
+      }
+    };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (chosenMode) setChosenMode(null);
+        if (filterMenuOpen) setFilterMenuOpen(false);
         else if (selection) setSelection(null);
       }
     };
+    document.addEventListener("mousedown", onDocClick);
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [chosenMode, selection]);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [filterMenuOpen, selection]);
 
   const toggleFavorite = (moduleName: string) => {
     const next = favorites.includes(moduleName)
@@ -168,16 +202,19 @@ export function ModuleLibrary({
 
   const filteredModules = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const list = q
-      ? modules.filter(
-          (m) =>
-            m.name.toLowerCase().includes(q) ||
-            m.disciplines.some((d) => d.name.toLowerCase().includes(q)),
-        )
-      : [...modules];
+    let list = modules.filter((m) => {
+      if (sort === "starred_only" && !favorites.includes(m.name)) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        m.name.toLowerCase().includes(q) ||
+        m.disciplines.some((d) => d.name.toLowerCase().includes(q))
+      );
+    });
 
-    return list.sort((a, b) => {
-      if (sort === "starred") {
+    list = [...list].sort((a, b) => {
+      if (sort === "starred" || sort === "starred_only") {
         const fa = favorites.includes(a.name) ? 0 : 1;
         const fb = favorites.includes(b.name) ? 0 : 1;
         if (fa !== fb) return fa - fb;
@@ -189,64 +226,41 @@ export function ModuleLibrary({
       }
       return a.name.localeCompare(b.name);
     });
+    return list;
   }, [modules, search, sort, favorites]);
 
-  const filteredDisciplines = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const list = q
-      ? courses.filter(
-          (c) =>
-            c.name.toLowerCase().includes(q) ||
-            c.module.toLowerCase().includes(q),
-        )
-      : [...courses];
-    return list.sort((a, b) => {
-      if (sort === "most") {
-        if (b.available !== a.available) return b.available - a.available;
-      }
-      return a.name.localeCompare(b.name);
-    });
-  }, [courses, search, sort]);
-
-  const openDisciplinePicker = (
+  const openDisciplineSetup = (
     moduleName: string,
     courseId: string,
     disciplineLabel: string,
     available: number,
   ) => {
+    setModalMode(activeMode);
     setSelection({ module: moduleName, courseId, disciplineLabel, available });
-    setChosenMode(presetMode ?? null);
   };
 
   const activeModuleObj = activeModule
     ? modules.find((m) => m.name === activeModule) ?? null
     : null;
 
-  const selectionTopics = useMemo(() => {
-    if (!selection) return [];
-    const allowedIds =
-      selection.courseId === "all"
-        ? new Set(
-            courses
-              .filter((c) => c.module === selection.module)
-              .map((c) => c.id),
-          )
-        : new Set([selection.courseId]);
-    return [
-      ...new Set(
-        topics.filter((t) => allowedIds.has(t.course_id)).map((t) => t.topic),
-      ),
-    ].sort();
-  }, [selection, courses, topics]);
+  const activeSortOption =
+    SORT_OPTIONS.find((opt) => opt.value === sort) ?? SORT_OPTIONS[0];
+
+  const activeModeLabel =
+    activeMode === "exam"
+      ? "Exam Mode"
+      : activeMode === "review"
+        ? "Review Mode"
+        : "Trial Mode";
 
   if (!courses.length) {
     return (
       <div className="ex-empty-card">
-        <Layers size={28} aria-hidden />
+        <Folder size={28} aria-hidden />
         <h2>No study modules yet</h2>
         <p>
           Once your cohort courses and practice questions are published in the
-          Question Bank, your study modules will appear right here.
+          Question Bank, your study folders will appear right here.
         </p>
       </div>
     );
@@ -256,29 +270,69 @@ export function ModuleLibrary({
     <section className="ex-library" aria-label="Study Modules">
       {activeModuleObj ? (
         <div className="ex-drilldown">
-          <div className="ex-drill-head">
+          {/* Top Back Button Bar */}
+          <div className="ex-drill-bar">
             <button
               type="button"
               className="ex-back-btn"
-              onClick={() => setActiveModule(null)}
+              onClick={() => onSelectModule(null)}
             >
               <ArrowLeft size={16} aria-hidden />
-              All study modules
+              Back to Study Modules
             </button>
+
+            <button
+              type="button"
+              className={`ex-drill-star${favorites.includes(activeModuleObj.name) ? " is-starred" : ""}`}
+              onClick={() => toggleFavorite(activeModuleObj.name)}
+              aria-pressed={favorites.includes(activeModuleObj.name)}
+              aria-label={
+                favorites.includes(activeModuleObj.name)
+                  ? `Unstar ${activeModuleObj.name}`
+                  : `Star ${activeModuleObj.name}`
+              }
+            >
+              <Star
+                size={16}
+                fill={
+                  favorites.includes(activeModuleObj.name)
+                    ? "currentColor"
+                    : "none"
+                }
+                aria-hidden
+              />
+              <span>
+                {favorites.includes(activeModuleObj.name)
+                  ? "Starred"
+                  : "Star module"}
+              </span>
+            </button>
+          </div>
+
+          <div className="ex-drill-folder-banner">
+            <span
+              className="ex-drill-folder-icon"
+              style={{ color: accentFor(activeModuleObj.name) }}
+              aria-hidden
+            >
+              <FolderOpen size={24} />
+            </span>
             <div className="ex-drill-copy">
               <h2>{activeModuleObj.name}</h2>
               <p className="ex-meta-line">
-                <span>
+                <span className="tabular">
                   {activeModuleObj.total}{" "}
                   {activeModuleObj.total === 1 ? "question" : "questions"}
                 </span>
                 <span aria-hidden>·</span>
-                <span>
+                <span className="tabular">
                   {activeModuleObj.disciplines.length}{" "}
                   {activeModuleObj.disciplines.length === 1
                     ? "discipline"
                     : "disciplines"}
                 </span>
+                <span aria-hidden>·</span>
+                <span className="ex-inline-stat">{activeModeLabel}</span>
               </p>
             </div>
           </div>
@@ -288,7 +342,7 @@ export function ModuleLibrary({
               type="button"
               className="ex-study-card is-featured"
               onClick={() =>
-                openDisciplinePicker(
+                openDisciplineSetup(
                   activeModuleObj.name,
                   "all",
                   "All Disciplines",
@@ -304,7 +358,7 @@ export function ModuleLibrary({
               </div>
               <h3>All Disciplines</h3>
               <p className="ex-card-meta">
-                <span>
+                <span className="tabular">
                   {activeModuleObj.total}{" "}
                   {activeModuleObj.total === 1 ? "question" : "questions"}
                 </span>
@@ -321,7 +375,7 @@ export function ModuleLibrary({
                   type="button"
                   className="ex-study-card"
                   onClick={() =>
-                    openDisciplinePicker(
+                    openDisciplineSetup(
                       activeModuleObj.name,
                       disc.id,
                       disc.name,
@@ -350,7 +404,7 @@ export function ModuleLibrary({
                   </div>
                   <h3>{disc.name}</h3>
                   <p className="ex-card-meta">
-                    <span>
+                    <span className="tabular">
                       {disc.available}{" "}
                       {disc.available === 1 ? "question" : "questions"}
                     </span>
@@ -368,344 +422,219 @@ export function ModuleLibrary({
         </div>
       ) : (
         <>
-          <div className="ex-lib-toolbar">
-            <div className="ex-seg" role="tablist" aria-label="Library view">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={view === "module"}
-                className={`ex-seg-btn${view === "module" ? " is-active" : ""}`}
-                onClick={() => setView("module")}
-              >
-                <Layers size={15} aria-hidden />
-                By Module
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={view === "discipline"}
-                className={`ex-seg-btn${view === "discipline" ? " is-active" : ""}`}
-                onClick={() => setView("discipline")}
-              >
-                <GraduationCap size={15} aria-hidden />
-                By Discipline
-              </button>
-            </div>
+          {/* Clean Study Modules Header + Review Mode Pill + Theme-Matched Filter Menu */}
+          <div className="ex-modules-row-head">
+            <h2 className="ex-section-title">Study Modules</h2>
 
-            <div className="ex-lib-controls">
-              <label className="ex-search-box">
-                <Search size={15} aria-hidden />
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder={
-                    view === "module"
-                      ? "Search study modules…"
-                      : "Search disciplines…"
-                  }
-                  aria-label={
-                    view === "module"
-                      ? "Search study modules"
-                      : "Search disciplines"
-                  }
+            <div className="ex-modules-row-actions">
+              {onToggleReviewMode && (
+                <button
+                  type="button"
+                  aria-pressed={reviewModeOn}
+                  className={`ex-review-pill-btn${reviewModeOn ? " is-active" : ""}`}
+                  onClick={onToggleReviewMode}
+                >
+                  <Eye size={14} aria-hidden />
+                  <span>{reviewModeOn ? "Review On" : "Review"}</span>
+                </button>
+              )}
+
+              <div className="ex-filter-wrap" ref={filterMenuRef}>
+              <button
+                type="button"
+                className={`ex-filter-trigger${filterMenuOpen ? " is-open" : ""}`}
+                onClick={() => setFilterMenuOpen((v) => !v)}
+                aria-haspopup="menu"
+                aria-expanded={filterMenuOpen}
+              >
+                <SlidersHorizontal size={15} aria-hidden />
+                <span>{activeSortOption.label}</span>
+                <ChevronDown
+                  size={15}
+                  className={filterMenuOpen ? "is-rotated" : ""}
+                  aria-hidden
                 />
-              </label>
+              </button>
 
-              <select
-                className="ex-sort-select"
-                value={sort}
-                onChange={(e) => setSort(e.target.value as SortKey)}
-                aria-label="Sort study library"
-              >
-                {view === "module" && (
-                  <option value="starred">Starred first</option>
+              {filterMenuOpen && (
+                <div
+                  className="ex-filter-popover"
+                  role="menu"
+                  aria-label="Filter and sort modules"
+                >
+                  {SORT_OPTIONS.map((opt) => {
+                    const selected = sort === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={selected}
+                        className={`ex-filter-option${selected ? " is-selected" : ""}`}
+                        onClick={() => {
+                          setSort(opt.value);
+                          setFilterMenuOpen(false);
+                        }}
+                      >
+                        <span className="ex-filter-option-copy">
+                          <b>{opt.label}</b>
+                          <small>{opt.desc}</small>
+                        </span>
+                        {selected && (
+                          <span className="ex-filter-check" aria-hidden>
+                            <Check size={14} strokeWidth={2.75} />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                  </div>
                 )}
-                <option value="az">A to Z</option>
-                <option value="most">Most questions</option>
-              </select>
+              </div>
             </div>
           </div>
 
-          {view === "module" ? (
-            filteredModules.length ? (
-              <div className="ex-card-grid">
-                {filteredModules.map((mod) => {
-                  const starred = favorites.includes(mod.name);
-                  const barColor = accentFor(mod.name);
-                  return (
-                    <div key={mod.name} className="ex-study-card-wrap">
-                      <button
-                        type="button"
-                        className="ex-study-card"
-                        onClick={() => setActiveModule(mod.name)}
-                      >
-                        <span
-                          className="ex-card-strip"
-                          style={{ background: barColor }}
-                          aria-hidden
-                        />
-                        <div className="ex-card-top">
-                          <span
-                            className="ex-card-icon"
-                            style={{ color: barColor }}
-                            aria-hidden
-                          >
-                            <Layers size={20} />
-                          </span>
-                          <ArrowRight
-                            size={17}
-                            className="ex-card-arrow"
-                            aria-hidden
-                          />
-                        </div>
-                        <h3>{mod.name}</h3>
-                        <p className="ex-card-meta">
-                          <span>
-                            {mod.total}{" "}
-                            {mod.total === 1 ? "question" : "questions"}
-                          </span>
-                          <span aria-hidden>·</span>
-                          <span>
-                            {mod.disciplines.length}{" "}
-                            {mod.disciplines.length === 1
-                              ? "discipline"
-                              : "disciplines"}
-                          </span>
-                        </p>
-                      </button>
-                      <button
-                        type="button"
-                        className={`ex-star-btn${starred ? " is-starred" : ""}`}
-                        onClick={() => toggleFavorite(mod.name)}
-                        aria-label={
-                          starred
-                            ? `Remove ${mod.name} from starred`
-                            : `Star ${mod.name}`
-                        }
-                        aria-pressed={starred}
-                      >
-                        <Star
-                          size={16}
-                          fill={starred ? "currentColor" : "none"}
-                          aria-hidden
-                        />
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="ex-empty-card">
-                <Search size={24} aria-hidden />
-                <p>No study modules match &ldquo;{search}&rdquo;.</p>
-                <button
-                  type="button"
-                  className="ex-ghost-btn"
-                  onClick={() => setSearch("")}
-                >
-                  Clear search
-                </button>
-              </div>
-            )
-          ) : filteredDisciplines.length ? (
-            <div className="ex-card-grid">
-              {filteredDisciplines.map((disc) => {
-                const barColor = accentFor(disc.module);
+          {filteredModules.length ? (
+            <div className="ex-folder-grid">
+              {filteredModules.map((mod) => {
+                const starred = favorites.includes(mod.name);
+                const folderColor = accentFor(mod.name);
                 return (
-                  <button
-                    key={disc.id}
-                    type="button"
-                    className="ex-study-card"
-                    onClick={() =>
-                      openDisciplinePicker(
-                        disc.module,
-                        disc.id,
-                        disc.name,
-                        disc.available,
-                      )
+                  <article
+                    key={mod.name}
+                    className={`ex-folder-item${starred ? " is-starred" : ""}`}
+                    style={
+                      {
+                        "--folder-accent": folderColor,
+                      } as React.CSSProperties
                     }
                   >
-                    <span
-                      className="ex-card-strip"
-                      style={{ background: barColor }}
-                      aria-hidden
-                    />
-                    <div className="ex-card-top">
-                      <span
-                        className="ex-card-icon"
-                        style={{ color: barColor }}
-                        aria-hidden
-                      >
-                        <GraduationCap size={20} />
-                      </span>
-                      <ArrowRight
-                        size={17}
-                        className="ex-card-arrow"
-                        aria-hidden
+                    {/* Continuous Seamless SVG Back Folder Shell (Zero Gap Between Tab and Body) */}
+                    <svg
+                      className="ex-folder-svg"
+                      viewBox="0 0 320 206"
+                      preserveAspectRatio="none"
+                      aria-hidden="true"
+                    >
+                      <path
+                        className="ex-folder-svg-back"
+                        d="M 18 2 L 116 2 C 127 2 133 8 140 17 L 146 25 C 150 30 155 32 162 32 L 302 32 C 311 32 318 39 318 48 L 318 188 C 318 197 311 204 302 204 L 18 204 C 9 204 2 197 2 188 L 2 18 C 2 9 9 2 18 2 Z"
                       />
+                    </svg>
+
+                    {/* Tab Label Sitting Flush Inside the Joined Folder Tab */}
+                    <span className="ex-folder-tab-caption tabular" aria-hidden>
+                      {mod.disciplines.length}{" "}
+                      {mod.disciplines.length === 1
+                        ? "discipline"
+                        : "disciplines"}
+                    </span>
+
+                    {/* Two Stacked Study Sheets Tucked Inside the Folder Pocket */}
+                    <span className="ex-folder-paper is-back" aria-hidden />
+                    <span className="ex-folder-paper is-front" aria-hidden>
+                      <span className="ex-paper-line is-long" />
+                      <span className="ex-paper-line is-short" />
+                    </span>
+
+                    {/* Front Folder Pocket Overlapping the Sheets */}
+                    <div
+                      className="ex-folder-pocket"
+                      onClick={() => onSelectModule(mod.name)}
+                    >
+                      <div className="ex-folder-pocket-head">
+                        <span className="ex-folder-title">{mod.name}</span>
+                        <button
+                          type="button"
+                          className={`ex-folder-star${starred ? " is-starred" : ""}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleFavorite(mod.name);
+                          }}
+                          aria-label={
+                            starred
+                              ? `Remove ${mod.name} from starred`
+                              : `Star ${mod.name}`
+                          }
+                          aria-pressed={starred}
+                        >
+                          <Star
+                            size={16}
+                            fill={starred ? "currentColor" : "none"}
+                            aria-hidden
+                          />
+                        </button>
+                      </div>
+
+                      <div className="ex-folder-pocket-foot">
+                        <span className="ex-folder-meta tabular">
+                          {mod.total}{" "}
+                          {mod.total === 1 ? "question" : "questions"}
+                        </span>
+
+                        <button
+                          type="button"
+                          className="ex-open-pill"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSelectModule(mod.name);
+                          }}
+                        >
+                          <span>Open</span>
+                          <ArrowRight size={14} aria-hidden />
+                        </button>
+                      </div>
                     </div>
-                    <h3>{disc.name}</h3>
-                    <p className="ex-card-sub">{disc.module}</p>
-                    <p className="ex-card-meta">
-                      <span>
-                        {disc.available}{" "}
-                        {disc.available === 1 ? "question" : "questions"}
-                      </span>
-                    </p>
-                  </button>
+                  </article>
                 );
               })}
             </div>
           ) : (
             <div className="ex-empty-card">
-              <Search size={24} aria-hidden />
-              <p>No disciplines match &ldquo;{search}&rdquo;.</p>
-              <button
-                type="button"
-                className="ex-ghost-btn"
-                onClick={() => setSearch("")}
-              >
-                Clear search
-              </button>
+              {sort === "starred_only" && !search ? (
+                <>
+                  <Star size={24} aria-hidden />
+                  <h3>No starred modules yet</h3>
+                  <p>
+                    Tap the star icon on any module folder to pin your priority
+                    subjects for quick access.
+                  </p>
+                  <button
+                    type="button"
+                    className="ex-ghost-btn"
+                    onClick={() => setSort("starred")}
+                  >
+                    Show all modules
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Search size={24} aria-hidden />
+                  <p>No study modules match your search or filter.</p>
+                  <button
+                    type="button"
+                    className="ex-ghost-btn"
+                    onClick={() => {
+                      onClearSearch();
+                      setSort("starred");
+                    }}
+                  >
+                    Reset filters
+                  </button>
+                </>
+              )}
             </div>
           )}
         </>
       )}
 
-      {/* Step 2: Mode Selection Modal (Trial / Exam / Review) */}
-      {selection && !chosenMode && (
-        <div
-          className="adm-modal-overlay"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="exModeModalTitle"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setSelection(null);
-          }}
-        >
-          <div className="ex-modal ex-mode-modal">
-            <div className="ex-modal-head">
-              <div>
-                <p className="ex-modal-kicker">
-                  {selection.module} · {selection.disciplineLabel}
-                </p>
-                <h2 id="exModeModalTitle">Choose study mode</h2>
-                <p className="ex-modal-sub">
-                  {selection.available}{" "}
-                  {selection.available === 1
-                    ? "published question"
-                    : "published questions"}{" "}
-                  available
-                </p>
-              </div>
-              <button
-                type="button"
-                className="adm-modal-close"
-                onClick={() => setSelection(null)}
-                aria-label="Close mode selection"
-              >
-                <X size={18} aria-hidden />
-              </button>
-            </div>
-
-            {selection.available === 0 ? (
-              <div className="ex-empty-inline">
-                <p>
-                  This selection has no published practice questions yet. Choose
-                  another discipline or ask your course admin to publish
-                  questions in the Question Bank.
-                </p>
-                <button
-                  type="button"
-                  className="ex-ghost-btn"
-                  onClick={() => setSelection(null)}
-                >
-                  Back to library
-                </button>
-              </div>
-            ) : (
-              <div className="ex-mode-grid">
-                <button
-                  type="button"
-                  className="ex-mode-card"
-                  onClick={() => setChosenMode("practice")}
-                >
-                  <div className="ex-mode-card-top">
-                    <span className="ex-mode-ico is-trial" aria-hidden>
-                      <CheckCircle2 size={20} />
-                    </span>
-                    <span className="ex-mode-kicker">Untimed</span>
-                  </div>
-                  <h3>Trial Mode</h3>
-                  <p>
-                    Instant feedback as you go. Options highlight correct or
-                    wrong on click and the explanation opens immediately.
-                  </p>
-                  <span className="ex-mode-cta">
-                    Select Trial Mode <ArrowRight size={15} aria-hidden />
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  className="ex-mode-card"
-                  onClick={() => setChosenMode("exam")}
-                >
-                  <div className="ex-mode-card-top">
-                    <span className="ex-mode-ico is-exam" aria-hidden>
-                      <Timer size={20} />
-                    </span>
-                    <span className="ex-mode-kicker">Timed</span>
-                  </div>
-                  <h3>Exam Mode</h3>
-                  <p>
-                    Simulates a real exam block. A countdown runs and correct
-                    answers and explanations remain hidden until you submit.
-                  </p>
-                  <span className="ex-mode-cta">
-                    Select Exam Mode <ArrowRight size={15} aria-hidden />
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  className="ex-mode-card"
-                  onClick={() => setChosenMode("review")}
-                >
-                  <div className="ex-mode-card-top">
-                    <span className="ex-mode-ico is-review" aria-hidden>
-                      <Eye size={20} />
-                    </span>
-                    <span className="ex-mode-kicker">Open answers</span>
-                  </div>
-                  <h3>Review Mode</h3>
-                  <p>
-                    Read through questions with the correct answer and full
-                    explanation already revealed—ideal for high-yield revision.
-                  </p>
-                  <span className="ex-mode-cta">
-                    Select Review Mode <ArrowRight size={15} aria-hidden />
-                  </span>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Step 3: Session Configuration Modal (Quantity / Range / Topic / Timer) */}
-      {selection && chosenMode && (
+      {/* Simplified Session Setup Modal (No Topic, No Question Pool, Presets up to 150) */}
+      {selection && (
         <SessionSetupModal
           selection={selection}
-          mode={chosenMode}
-          topics={selectionTopics}
-          allowModeSwitch={!presetMode}
-          onBackMode={() => setChosenMode(null)}
-          onClose={() => {
-            setChosenMode(null);
-            setSelection(null);
-          }}
+          mode={modalMode}
+          onChangeMode={setModalMode}
+          onClose={() => setSelection(null)}
         />
       )}
     </section>
@@ -715,9 +644,7 @@ export function ModuleLibrary({
 function SessionSetupModal({
   selection,
   mode,
-  topics,
-  allowModeSwitch,
-  onBackMode,
+  onChangeMode,
   onClose,
 }: {
   selection: {
@@ -727,35 +654,22 @@ function SessionSetupModal({
     available: number;
   };
   mode: StudyMode;
-  topics: string[];
-  allowModeSwitch: boolean;
-  onBackMode: () => void;
+  onChangeMode: (m: StudyMode) => void;
   onClose: () => void;
 }) {
   const [state, action, pending] = useActionState(startSession, {});
-  const maxSelectable = Math.min(100, Math.max(1, selection.available));
+  const maxSelectable = Math.min(150, Math.max(1, selection.available));
   const [selectionMode, setSelectionMode] = useState<"quantity" | "range">(
     "quantity",
   );
-  const [count, setCount] = useState<number>(
-    Math.min(10, maxSelectable),
-  );
+  const [count, setCount] = useState<number>(Math.min(10, maxSelectable));
   const [rangeStart, setRangeStart] = useState<string>("1");
   const [rangeEnd, setRangeEnd] = useState<string>(
     String(Math.min(20, maxSelectable)),
   );
-  const [topic, setTopic] = useState("");
-  const [filter, setFilter] = useState<"all" | "bookmarks" | "mistakes">("all");
   const [minutes, setMinutes] = useState<number>(
-    Math.max(5, Math.min(180, Math.ceil(Math.min(10, maxSelectable) * 1.5))),
+    Math.max(5, Math.min(240, Math.ceil(Math.min(10, maxSelectable) * 1.5))),
   );
-
-  const modeLabel =
-    mode === "exam"
-      ? "Exam Mode"
-      : mode === "review"
-        ? "Review Mode"
-        : "Trial Mode";
 
   const parsedStart = parseInt(rangeStart, 10);
   const parsedEnd = parseInt(rangeEnd, 10);
@@ -765,7 +679,7 @@ function SessionSetupModal({
     parsedStart >= 1 &&
     parsedEnd <= selection.available &&
     parsedEnd >= parsedStart &&
-    parsedEnd - parsedStart + 1 <= 100;
+    parsedEnd - parsedStart + 1 <= 150;
   const rangeCount = rangeValid ? parsedEnd - parsedStart + 1 : 0;
 
   const effectiveCount = selectionMode === "range" ? rangeCount : count;
@@ -780,7 +694,7 @@ function SessionSetupModal({
     const clamped = Math.max(1, Math.min(maxSelectable, nextQty));
     setCount(clamped);
     if (mode === "exam") {
-      setMinutes(Math.max(5, Math.min(180, Math.ceil(clamped * 1.5))));
+      setMinutes(Math.max(5, Math.min(240, Math.ceil(clamped * 1.5))));
     }
   };
 
@@ -797,22 +711,11 @@ function SessionSetupModal({
       <div className="ex-modal ex-setup-modal">
         <div className="ex-modal-head">
           <div>
-            <div className="ex-setup-crumb">
-              {allowModeSwitch && (
-                <button
-                  type="button"
-                  className="ex-link-back"
-                  onClick={onBackMode}
-                >
-                  <ArrowLeft size={14} aria-hidden /> Change mode
-                </button>
-              )}
-              <span>
-                {modeLabel} · {selection.available} available
-              </span>
-            </div>
+            <p className="ex-modal-kicker">
+              {selection.module} ·{" "}
+              <span className="tabular">{selection.available} available</span>
+            </p>
             <h2 id="exSetupTitle">{selection.disciplineLabel}</h2>
-            <p className="ex-modal-sub">{selection.module}</p>
           </div>
           <button
             type="button"
@@ -824,227 +727,266 @@ function SessionSetupModal({
           </button>
         </div>
 
-        <form action={action} className="ex-setup-form">
-          <input type="hidden" name="mode" value={mode} />
-          <input type="hidden" name="module" value={selection.module} />
-          <input type="hidden" name="course" value={selection.courseId} />
-          <input type="hidden" name="selectionMode" value={selectionMode} />
-
-          <div className="ex-seg is-full" role="tablist" aria-label="Selection method">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={selectionMode === "quantity"}
-              className={`ex-seg-btn${selectionMode === "quantity" ? " is-active" : ""}`}
-              onClick={() => setSelectionMode("quantity")}
-            >
-              <Shuffle size={14} aria-hidden />
-              By Quantity
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={selectionMode === "range"}
-              className={`ex-seg-btn${selectionMode === "range" ? " is-active" : ""}`}
-              onClick={() => setSelectionMode("range")}
-            >
-              <Hash size={14} aria-hidden />
-              By Range
-            </button>
-          </div>
-
-          {selectionMode === "quantity" ? (
-            <div className="ex-field-block">
-              <span className="ex-field-label">How many questions?</span>
-              <div className="ex-preset-grid" role="group" aria-label="Question count presets">
-                {PRESET_COUNTS.filter((n) => n < selection.available).map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    aria-pressed={count === n}
-                    className={`ex-preset-btn${count === n ? " is-active" : ""}`}
-                    onClick={() => applyQuantity(n)}
-                  >
-                    {n}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  aria-pressed={count === maxSelectable}
-                  className={`ex-preset-btn${count === maxSelectable ? " is-active" : ""}`}
-                  onClick={() => applyQuantity(maxSelectable)}
-                >
-                  All ({maxSelectable})
-                </button>
-              </div>
-              <label className="ex-input-row">
-                <span>Custom count (1–{maxSelectable})</span>
-                <input
-                  type="number"
-                  name="count"
-                  aria-label="Questions"
-                  value={count}
-                  min={1}
-                  max={maxSelectable}
-                  onChange={(e) => {
-                    const n = parseInt(e.target.value, 10);
-                    if (!Number.isNaN(n)) applyQuantity(n);
-                  }}
-                />
-              </label>
-            </div>
-          ) : (
-            <div className="ex-field-block">
-              <span className="ex-field-label">
-                Question range (1–{selection.available}, max 100 per block)
-              </span>
-              <div className="ex-range-row">
-                <label className="ex-input-row">
-                  <span>From Q#</span>
-                  <input
-                    type="number"
-                    name="rangeStart"
-                    min={1}
-                    max={selection.available}
-                    value={rangeStart}
-                    onChange={(e) => setRangeStart(e.target.value)}
-                  />
-                </label>
-                <label className="ex-input-row">
-                  <span>To Q#</span>
-                  <input
-                    type="number"
-                    name="rangeEnd"
-                    min={1}
-                    max={selection.available}
-                    value={rangeEnd}
-                    onChange={(e) => setRangeEnd(e.target.value)}
-                  />
-                </label>
-              </div>
-              <input type="hidden" name="count" value={Math.max(1, rangeCount)} />
-              <p className="ex-helper-note">
-                {rangeValid
-                  ? `Covers Q${parsedStart}–Q${parsedEnd} (${rangeCount} ${rangeCount === 1 ? "question" : "questions"} in sequential order).`
-                  : `Enter a valid start and end between 1 and ${selection.available}.`}
-              </p>
-            </div>
-          )}
-
-          <div className="ex-two-fields">
-            {topics.length > 0 ? (
-              <label className="ex-input-row">
-                <span>Topic</span>
-                <select
-                  name="topic"
-                  value={topic}
-                  onChange={(e) => setTopic(e.target.value)}
-                >
-                  <option value="">All topics</option>
-                  {topics.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : (
-              <input type="hidden" name="topic" value="" />
-            )}
-
-            <label className="ex-input-row">
-              <span>Question pool</span>
-              <select
-                name="filter"
-                value={filter}
-                onChange={(e) =>
-                  setFilter(e.target.value as "all" | "bookmarks" | "mistakes")
-                }
-              >
-                <option value="all">All published questions</option>
-                <option value="bookmarks">My bookmarks only</option>
-                <option value="mistakes">Previous mistakes & blanks</option>
-              </select>
-            </label>
-          </div>
-
-          {mode === "exam" ? (
-            <div className="ex-field-block">
-              <div className="ex-field-head">
-                <span className="ex-field-label">
-                  <Clock size={14} aria-hidden /> Exam timer (minutes)
-                </span>
-                <div className="ex-mini-presets">
-                  {[15, 30, 45, 60].map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      className={`ex-mini-btn${minutes === m ? " is-active" : ""}`}
-                      onClick={() => setMinutes(m)}
-                    >
-                      {m}m
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <input
-                type="number"
-                name="minutes"
-                aria-label="Time in minutes"
-                min={1}
-                max={180}
-                value={minutes}
-                onChange={(e) => {
-                  const n = parseInt(e.target.value, 10);
-                  if (!Number.isNaN(n)) setMinutes(Math.max(1, Math.min(180, n)));
-                }}
-              />
-            </div>
-          ) : (
-            <input type="hidden" name="minutes" value={30} />
-          )}
-
-          {state.error && (
-            <p className="ex-alert" role="alert">
-              {state.error}
+        {selection.available === 0 ? (
+          <div className="ex-empty-inline">
+            <p>
+              This discipline has no published practice questions yet. Choose
+              another discipline or ask your course admin to publish questions
+              in the Question Bank.
             </p>
-          )}
-
-          <div className="ex-modal-actions">
             <button
               type="button"
               className="ex-ghost-btn"
               onClick={onClose}
-              disabled={pending}
             >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="adm-btn-primary"
-              disabled={!canStart}
-            >
-              {pending
-                ? "Starting…"
-                : mode === "exam"
-                  ? `Start Exam · ${effectiveCount}Q`
-                  : mode === "review"
-                    ? `Open Review · ${effectiveCount}Q`
-                    : `Begin Trial · ${effectiveCount}Q`}
+              Back to disciplines
             </button>
           </div>
-        </form>
+        ) : (
+          <form action={action} className="ex-setup-form">
+            <input type="hidden" name="mode" value={mode} />
+            <input type="hidden" name="module" value={selection.module} />
+            <input type="hidden" name="course" value={selection.courseId} />
+            <input type="hidden" name="selectionMode" value={selectionMode} />
+            <input type="hidden" name="topic" value="" />
+            <input type="hidden" name="filter" value="all" />
+
+            {/* Compact Mode Switcher (pre-selected from Header Trial/Exam or Review Mode) */}
+            <div className="ex-field-block">
+              <span className="ex-field-label">Study mode</span>
+              <div
+                className="ex-seg is-three"
+                role="radiogroup"
+                aria-label="Study mode"
+              >
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === "practice"}
+                  className={`ex-seg-btn${mode === "practice" ? " is-active" : ""}`}
+                  onClick={() => onChangeMode("practice")}
+                >
+                  <CheckCircle2 size={14} aria-hidden />
+                  Trial
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === "exam"}
+                  className={`ex-seg-btn${mode === "exam" ? " is-active" : ""}`}
+                  onClick={() => onChangeMode("exam")}
+                >
+                  <Timer size={14} aria-hidden />
+                  Exam
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === "review"}
+                  className={`ex-seg-btn${mode === "review" ? " is-active" : ""}`}
+                  onClick={() => onChangeMode("review")}
+                >
+                  <Eye size={14} aria-hidden />
+                  Review
+                </button>
+              </div>
+            </div>
+
+            <div
+              className="ex-seg is-full"
+              role="tablist"
+              aria-label="Selection method"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={selectionMode === "quantity"}
+                className={`ex-seg-btn${selectionMode === "quantity" ? " is-active" : ""}`}
+                onClick={() => setSelectionMode("quantity")}
+              >
+                <Shuffle size={14} aria-hidden />
+                By Quantity
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={selectionMode === "range"}
+                className={`ex-seg-btn${selectionMode === "range" ? " is-active" : ""}`}
+                onClick={() => setSelectionMode("range")}
+              >
+                <Hash size={14} aria-hidden />
+                By Range
+              </button>
+            </div>
+
+            {selectionMode === "quantity" ? (
+              <div className="ex-field-block">
+                <span className="ex-field-label">How many questions?</span>
+                <div
+                  className="ex-preset-grid"
+                  role="group"
+                  aria-label="Question count presets"
+                >
+                  {PRESET_COUNTS.map((n) => {
+                    const unavailable = n > selection.available;
+                    return (
+                      <button
+                        key={n}
+                        type="button"
+                        disabled={unavailable}
+                        aria-pressed={count === n && !unavailable}
+                        title={
+                          unavailable
+                            ? `Only ${selection.available} available`
+                            : `${n} questions`
+                        }
+                        className={`ex-preset-btn tabular${count === n && !unavailable ? " is-active" : ""}`}
+                        onClick={() => applyQuantity(n)}
+                      >
+                        {n}
+                      </button>
+                    );
+                  })}
+                  {!(PRESET_COUNTS as readonly number[]).includes(
+                    maxSelectable,
+                  ) && (
+                    <button
+                      type="button"
+                      aria-pressed={count === maxSelectable}
+                      className={`ex-preset-btn tabular${count === maxSelectable ? " is-active" : ""}`}
+                      onClick={() => applyQuantity(maxSelectable)}
+                    >
+                      All ({maxSelectable})
+                    </button>
+                  )}
+                </div>
+                <label className="ex-input-row">
+                  <span>Custom count (1–{maxSelectable})</span>
+                  <input
+                    type="number"
+                    name="count"
+                    aria-label="Questions"
+                    value={count}
+                    min={1}
+                    max={maxSelectable}
+                    onChange={(e) => {
+                      const n = parseInt(e.target.value, 10);
+                      if (!Number.isNaN(n)) applyQuantity(n);
+                    }}
+                  />
+                </label>
+              </div>
+            ) : (
+              <div className="ex-field-block">
+                <span className="ex-field-label">
+                  Question range (1–{selection.available}, max 150 per block)
+                </span>
+                <div className="ex-range-row">
+                  <label className="ex-input-row">
+                    <span>From Q#</span>
+                    <input
+                      type="number"
+                      name="rangeStart"
+                      min={1}
+                      max={selection.available}
+                      value={rangeStart}
+                      onChange={(e) => setRangeStart(e.target.value)}
+                    />
+                  </label>
+                  <label className="ex-input-row">
+                    <span>To Q#</span>
+                    <input
+                      type="number"
+                      name="rangeEnd"
+                      min={1}
+                      max={selection.available}
+                      value={rangeEnd}
+                      onChange={(e) => setRangeEnd(e.target.value)}
+                    />
+                  </label>
+                </div>
+                <input
+                  type="hidden"
+                  name="count"
+                  value={Math.max(1, rangeCount)}
+                />
+                <p className="ex-helper-note">
+                  {rangeValid
+                    ? `Covers Q${parsedStart}–Q${parsedEnd} (${rangeCount} ${rangeCount === 1 ? "question" : "questions"} in sequential order).`
+                    : `Enter a valid start and end between 1 and ${selection.available}.`}
+                </p>
+              </div>
+            )}
+
+            {mode === "exam" ? (
+              <div className="ex-field-block">
+                <div className="ex-field-head">
+                  <span className="ex-field-label">
+                    <Clock size={14} aria-hidden /> Exam timer (minutes)
+                  </span>
+                  <div className="ex-mini-presets">
+                    {[15, 30, 45, 60, 90].map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        className={`ex-mini-btn tabular${minutes === m ? " is-active" : ""}`}
+                        onClick={() => setMinutes(m)}
+                      >
+                        {m}m
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <input
+                  type="number"
+                  name="minutes"
+                  aria-label="Time in minutes"
+                  min={1}
+                  max={240}
+                  value={minutes}
+                  onChange={(e) => {
+                    const n = parseInt(e.target.value, 10);
+                    if (!Number.isNaN(n))
+                      setMinutes(Math.max(1, Math.min(240, n)));
+                  }}
+                />
+              </div>
+            ) : (
+              <input type="hidden" name="minutes" value={30} />
+            )}
+
+            {state.error && (
+              <p className="ex-alert" role="alert">
+                {state.error}
+              </p>
+            )}
+
+            <div className="ex-modal-actions">
+              <button
+                type="button"
+                className="ex-ghost-btn"
+                onClick={onClose}
+                disabled={pending}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="adm-btn-primary"
+                disabled={!canStart}
+              >
+                {pending
+                  ? "Starting…"
+                  : mode === "exam"
+                    ? `Start Exam · ${effectiveCount}Q`
+                    : mode === "review"
+                      ? `Open Review · ${effectiveCount}Q`
+                      : `Begin Trial · ${effectiveCount}Q`}
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
-  );
-}
-
-export function BookmarksRibbon({ count }: { count: number }) {
-  if (!count) return null;
-  return (
-    <span className="ex-inline-stat">
-      <Bookmark size={14} aria-hidden />
-      {count} {count === 1 ? "bookmarked question" : "bookmarked questions"}
-    </span>
   );
 }

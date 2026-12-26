@@ -1,26 +1,26 @@
 "use client";
 
 import {
-  ArrowLeft,
   Bookmark,
+  Calculator,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
+  Delete,
   Eye,
   Flag,
   Grid2x2,
-  Moon,
+  LogOut,
   Palette,
   Send,
   Strikethrough,
-  Sun,
+  Trash2,
   X,
   XCircle,
 } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type {
@@ -29,8 +29,6 @@ import type {
   SavedAnswers,
 } from "../../../lib/mcq";
 import {
-  PALETTE_LIST,
-  PALETTES,
   applyPaletteToDocument,
   readStoredPalette,
   writeStoredPalette,
@@ -39,10 +37,12 @@ import {
 import {
   answerQuestion,
   bookmarkQuestion,
+  discardAttempt,
   recordReviewVisit,
   sessionStatus,
   submitSession,
 } from "../actions";
+import { ThemePickerModal } from "../theme-modal";
 
 const PALETTE_EVENT = "mms-palette-change";
 
@@ -79,12 +79,28 @@ function formatCountdown(ms: number) {
   return `${mins}:${String(secs).padStart(2, "0")}`;
 }
 
+function formatCalcNumber(n: number): string {
+  if (!Number.isFinite(n)) return "Error";
+  const rounded = Math.round(n * 1e10) / 1e10;
+  const s = String(rounded);
+  return s.length > 14 ? rounded.toPrecision(10) : s;
+}
+
+function applyCalcOp(a: number, b: number, op: string): number {
+  if (op === "+") return a + b;
+  if (op === "-") return a - b;
+  if (op === "×") return a * b;
+  if (op === "÷") return b === 0 ? Number.NaN : a / b;
+  return b;
+}
+
 export function Runner({
   id,
   title,
   mode,
   questions,
   reviewQuestions,
+  practiceKey,
   initialAnswers,
   deadline,
   serverNow,
@@ -96,6 +112,7 @@ export function Runner({
   mode: "practice" | "exam" | "live" | "review";
   questions: PublicQuestion[];
   reviewQuestions?: AttemptQuestion[];
+  practiceKey?: Record<string, { answer: number; explanation: string }>;
   initialAnswers: SavedAnswers;
   deadline: string | null;
   serverNow: number;
@@ -112,7 +129,6 @@ export function Runner({
     readStoredPalette,
     getServerPalette,
   );
-  const activePalette = PALETTES[paletteKey];
 
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<SavedAnswers>(() =>
@@ -121,13 +137,20 @@ export function Runner({
       : initialAnswers,
   );
   const [feedback, setFeedback] = useState(initialFeedback);
-  const [bookmarks, setBookmarks] = useState(initialBookmarks);
+  const [bookmarkedQIds, setBookmarkedQIds] =
+    useState<string[]>(initialBookmarks);
   const [flags, setFlags] = useState<string[]>([]);
   const [struck, setStruck] = useState<Record<string, number[]>>({});
   const [status, setStatus] = useState("All answers saved");
   const [busy, setBusy] = useState(false);
   const [navOpenMobile, setNavOpenMobile] = useState(false);
+  const [navVisibleDesktop, setNavVisibleDesktop] = useState(true);
   const [themeOpen, setThemeOpen] = useState(false);
+  const [calcOpen, setCalcOpen] = useState(false);
+  const [exitModalOpen, setExitModalOpen] = useState(false);
+  const [exitingAction, setExitingAction] = useState<
+    "save" | "discard" | null
+  >(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [explanationOpen, setExplanationOpen] = useState(true);
   const [remaining, setRemaining] = useState<number | null>(
@@ -163,20 +186,21 @@ export function Runner({
     applyPaletteToDocument(paletteKey);
   }, [paletteKey]);
 
-  // Persist initial review visit for Q1 once on mount
   const firstQuestionId = questions[0]?.id ?? "";
   useEffect(() => {
     if (!isReview || !firstQuestionId) return;
     void recordReviewVisit(id, firstQuestionId);
   }, [isReview, id, firstQuestionId]);
 
-  // Keyboard navigation (Left/Right arrows when no modal is open)
+  // Keyboard navigation
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (themeOpen || confirmOpen) {
+      if (themeOpen || confirmOpen || exitModalOpen || calcOpen) {
         if (e.key === "Escape") {
           setThemeOpen(false);
           setConfirmOpen(false);
+          setExitModalOpen(false);
+          setCalcOpen(false);
         }
         return;
       }
@@ -194,7 +218,7 @@ export function Runner({
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [index, themeOpen, confirmOpen, navOpenMobile]);
+  }, [index, themeOpen, confirmOpen, exitModalOpen, calcOpen, navOpenMobile]);
 
   function flush() {
     queue.current = queue.current.then(async () => {
@@ -307,10 +331,40 @@ export function Runner({
       remaining === 0
     )
       return;
+
+    // 1) Immediately mark chosen option
     setAnswers((a) => ({ ...a, [q.id]: value }));
+
+    // 2) 0ms instant feedback in Trial Mode (zero server wait!)
+    if (isPractice && practiceKey && practiceKey[q.id]) {
+      setFeedback((f) => ({ ...f, [q.id]: practiceKey[q.id] }));
+    }
+
+    // 3) Persist asynchronously to DB
     pending.current.set(q.id, value);
     setStatus("Saving…");
     void flush();
+  }
+
+  function toggleFlagCurrent() {
+    setFlags((prev) =>
+      prev.includes(q.id) ? prev.filter((x) => x !== q.id) : [...prev, q.id],
+    );
+  }
+
+  async function toggleBookmarkCurrent() {
+    const qId = q.questionId;
+    const alreadyBookmarked = bookmarkedQIds.includes(qId);
+    setBookmarkedQIds((prev) =>
+      alreadyBookmarked ? prev.filter((x) => x !== qId) : [...prev, qId],
+    );
+    try {
+      await bookmarkQuestion(id, qId);
+    } catch {
+      setBookmarkedQIds((prev) =>
+        alreadyBookmarked ? [...prev, qId] : prev.filter((x) => x !== qId),
+      );
+    }
   }
 
   function toggleStrike(optionIndex: number) {
@@ -325,6 +379,35 @@ export function Runner({
           : [...currentList, optionIndex],
       };
     });
+  }
+
+  function handleToggleNavigator() {
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(min-width: 960px)").matches
+    ) {
+      setNavVisibleDesktop((v) => !v);
+    } else {
+      setNavOpenMobile((v) => !v);
+    }
+  }
+
+  async function handleSaveAndExit() {
+    setExitingAction("save");
+    if (!isReview) {
+      await flush();
+    }
+    router.push("/exam-prep");
+  }
+
+  async function handleDiscardAndExit() {
+    setExitingAction("discard");
+    try {
+      await discardAttempt(id);
+    } catch {
+      setExitingAction(null);
+      setExitModalOpen(false);
+    }
   }
 
   async function confirmAndSubmit() {
@@ -355,12 +438,16 @@ export function Runner({
   };
 
   const answeredCount = Object.keys(answers).length;
-  const progressPct = Math.round((answeredCount / Math.max(1, questions.length)) * 100);
-  const currentFeedback = isReview && reviewItem
-    ? { answer: reviewItem.answer, explanation: reviewItem.explanation }
-    : feedback[q.id];
+  const progressPct = Math.round(
+    (answeredCount / Math.max(1, questions.length)) * 100,
+  );
+  const currentFeedback =
+    isReview && reviewItem
+      ? { answer: reviewItem.answer, explanation: reviewItem.explanation }
+      : feedback[q.id];
   const isFlagged = flags.includes(q.id);
-  const isBookmarked = bookmarks.includes(q.questionId);
+  const isBookmarked = bookmarkedQIds.includes(q.questionId);
+  const sessionFlaggedCount = flags.length;
   const struckSet = new Set(struck[q.id] ?? []);
 
   const modeLabel = isReview
@@ -396,23 +483,15 @@ export function Runner({
         </div>
       </div>
 
-      {/* Focus Header */}
+      {/* Focus Header: Theme Picker, Calculator, Question Navigator, Close (X) */}
       <header className="ex-focus-header">
         <div className="ex-focus-left">
-          <Link
-            href="/exam-prep"
-            className="ex-icon-btn"
-            aria-label="Back to Exam Prep"
-            title="Back to Exam Prep"
-          >
-            <ArrowLeft size={18} aria-hidden />
-          </Link>
           <div className="ex-focus-title-wrap">
             <h1>{title}</h1>
             <p className="ex-focus-sub">
-              <span>{modeLabel}</span>
+              <span className="ex-mode-dot-label">{modeLabel}</span>
               <span aria-hidden>·</span>
-              <span>
+              <span className="tabular">
                 Question {index + 1} of {questions.length}
               </span>
               {!isReview && (
@@ -438,49 +517,6 @@ export function Runner({
             </div>
           )}
 
-          {!isReview && (
-            <button
-              type="button"
-              className={`ex-icon-btn${isFlagged ? " is-flagged" : ""}`}
-              aria-pressed={isFlagged}
-              aria-label={isFlagged ? "Unflag question" : "Flag for review"}
-              title={isFlagged ? "Unflag question" : "Flag for review"}
-              onClick={() =>
-                setFlags((f) =>
-                  f.includes(q.id)
-                    ? f.filter((x) => x !== q.id)
-                    : [...f, q.id],
-                )
-              }
-            >
-              <Flag size={17} aria-hidden />
-            </button>
-          )}
-
-          {(isPractice || isReview) && (
-            <button
-              type="button"
-              className={`ex-icon-btn${isBookmarked ? " is-bookmarked" : ""}`}
-              aria-pressed={isBookmarked}
-              aria-label={isBookmarked ? "Remove bookmark" : "Bookmark"}
-              title={isBookmarked ? "Remove bookmark" : "Bookmark question"}
-              onClick={async () => {
-                await bookmarkQuestion(id, q.questionId);
-                setBookmarks((b) =>
-                  b.includes(q.questionId)
-                    ? b.filter((x) => x !== q.questionId)
-                    : [...b, q.questionId],
-                );
-              }}
-            >
-              <Bookmark
-                size={17}
-                fill={isBookmarked ? "currentColor" : "none"}
-                aria-hidden
-              />
-            </button>
-          )}
-
           <button
             type="button"
             className="ex-icon-btn"
@@ -490,32 +526,106 @@ export function Runner({
           >
             <Palette size={17} aria-hidden />
           </button>
+
+          <button
+            type="button"
+            className={`ex-icon-btn${calcOpen ? " is-active" : ""}`}
+            onClick={() => setCalcOpen((v) => !v)}
+            aria-pressed={calcOpen}
+            aria-label="Open calculator"
+            title="Calculator"
+          >
+            <Calculator size={17} aria-hidden />
+          </button>
+
+          <button
+            type="button"
+            className={`ex-icon-btn${navOpenMobile || navVisibleDesktop ? " is-active" : ""}`}
+            onClick={handleToggleNavigator}
+            aria-controls="questionNavigator"
+            aria-label="Toggle question navigator"
+            title="Question navigator"
+          >
+            <Grid2x2 size={17} aria-hidden />
+          </button>
+
+          <button
+            type="button"
+            className="ex-icon-btn ex-close-session-btn"
+            onClick={() => setExitModalOpen(true)}
+            aria-label="Leave session"
+            title="Close session"
+          >
+            <X size={18} aria-hidden />
+          </button>
         </div>
       </header>
 
       {/* Main Split Stage */}
-      <div className="ex-stage">
+      <div
+        className={`ex-stage${!navVisibleDesktop ? " is-nav-hidden" : ""}`}
+      >
         <main className="ex-stage-main">
+          {/* Card 1: Question Surface (Flag button lives INSIDE the question card) */}
           <article className="ex-question-surface">
-            <div className="ex-q-kicker">
-              <span>
-                Question {index + 1} of {questions.length}
-              </span>
-              {isFlagged && (
-                <span className="ex-q-flag-text">Flagged for review</span>
-              )}
-              {isReview && (
-                <span className="ex-q-review-text">
-                  <Eye size={13} aria-hidden /> Answer &amp; explanation shown
+            <div className="ex-q-kicker ex-q-kicker-row">
+              <div className="ex-q-kicker-left">
+                <span className="tabular">
+                  Question {index + 1} of {questions.length}
                 </span>
-              )}
+                {isReview && (
+                  <span className="ex-q-review-text">
+                    <Eye size={13} aria-hidden /> Answer &amp; explanation shown
+                  </span>
+                )}
+              </div>
+
+              <div className="ex-card-tools">
+                <button
+                  type="button"
+                  className={`ex-card-flag-btn${isFlagged ? " is-flagged" : ""}`}
+                  aria-pressed={isFlagged}
+                  onClick={toggleFlagCurrent}
+                  title={isFlagged ? "Remove flag" : "Flag for review"}
+                >
+                  <Flag
+                    size={14}
+                    fill={isFlagged ? "currentColor" : "none"}
+                    aria-hidden
+                  />
+                  <span>{isFlagged ? "Flagged" : "Flag"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`ex-card-bookmark-btn${isBookmarked ? " is-bookmarked" : ""}`}
+                  aria-pressed={isBookmarked}
+                  aria-label={
+                    isBookmarked ? "Remove bookmark" : "Bookmark question"
+                  }
+                  title={
+                    isBookmarked ? "Remove bookmark" : "Bookmark question"
+                  }
+                  onClick={() => void toggleBookmarkCurrent()}
+                >
+                  <Bookmark
+                    size={15}
+                    fill={isBookmarked ? "currentColor" : "none"}
+                    aria-hidden
+                  />
+                </button>
+              </div>
             </div>
 
             <h2 className="ex-q-stem">{q.stem}</h2>
 
             {/* Options list */}
             {isReview ? (
-              <div className="ex-options-list" role="list" aria-label="Revealed answers">
+              <div
+                className="ex-options-list"
+                role="list"
+                aria-label="Revealed answers"
+              >
                 {q.options.map((option, i) => {
                   const isCorrect = currentFeedback?.answer === i;
                   return (
@@ -593,7 +703,9 @@ export function Runner({
                                 ? `Restore option ${String.fromCharCode(65 + i)}`
                                 : `Cross out option ${String.fromCharCode(65 + i)}`
                             }
-                            title={isStruck ? "Restore option" : "Cross out option"}
+                            title={
+                              isStruck ? "Restore option" : "Cross out option"
+                            }
                           >
                             <Strikethrough size={15} aria-hidden />
                           </button>
@@ -604,62 +716,63 @@ export function Runner({
                 </div>
               </fieldset>
             )}
-
-            {/* Explanation Card (Trial after answering, or Review immediately) */}
-            {currentFeedback && (
-              <section
-                className={`ex-explanation-box${
-                  !isReview
-                    ? answers[q.id] === currentFeedback.answer
-                      ? " is-correct"
-                      : " is-wrong"
-                    : ""
-                }`}
-                role="status"
-              >
-                <div className="ex-exp-head">
-                  <div className="ex-exp-title">
-                    {!isReview &&
-                      (answers[q.id] === currentFeedback.answer ? (
-                        <CheckCircle2 size={18} aria-hidden />
-                      ) : (
-                        <XCircle size={18} aria-hidden />
-                      ))}
-                    <strong>
-                      {isReview
-                        ? `Explanation · Correct answer: ${String.fromCharCode(65 + currentFeedback.answer)}`
-                        : `${
-                            answers[q.id] === currentFeedback.answer
-                              ? "Correct"
-                              : "Incorrect"
-                          } · Correct answer: ${String.fromCharCode(65 + currentFeedback.answer)}`}
-                    </strong>
-                  </div>
-                  {isReview && (
-                    <button
-                      type="button"
-                      className="ex-exp-toggle"
-                      onClick={() => setExplanationOpen((v) => !v)}
-                      aria-expanded={explanationOpen}
-                    >
-                      {explanationOpen ? "Hide" : "Show"}
-                      <ChevronDown
-                        size={15}
-                        className={explanationOpen ? "is-rotated" : ""}
-                        aria-hidden
-                      />
-                    </button>
-                  )}
-                </div>
-                {(!isReview || explanationOpen) && (
-                  <p className="ex-exp-body">
-                    {currentFeedback.explanation ||
-                      "No explanation was supplied for this question."}
-                  </p>
-                )}
-              </section>
-            )}
           </article>
+
+          {/* Card 2: Separate Explanation Card BELOW the Question Card */}
+          {currentFeedback && (
+            <section
+              className={`ex-explanation-card${
+                !isReview
+                  ? answers[q.id] === currentFeedback.answer
+                    ? " is-correct"
+                    : " is-wrong"
+                  : ""
+              }`}
+              role="status"
+              aria-label="Answer explanation"
+            >
+              <div className="ex-exp-head">
+                <div className="ex-exp-title">
+                  {!isReview &&
+                    (answers[q.id] === currentFeedback.answer ? (
+                      <CheckCircle2 size={18} aria-hidden />
+                    ) : (
+                      <XCircle size={18} aria-hidden />
+                    ))}
+                  <strong>
+                    {isReview
+                      ? `Explanation · Correct answer: ${String.fromCharCode(65 + currentFeedback.answer)}`
+                      : `${
+                          answers[q.id] === currentFeedback.answer
+                            ? "Correct"
+                            : "Incorrect"
+                        } · Correct answer: ${String.fromCharCode(65 + currentFeedback.answer)}`}
+                  </strong>
+                </div>
+                {isReview && (
+                  <button
+                    type="button"
+                    className="ex-exp-toggle"
+                    onClick={() => setExplanationOpen((v) => !v)}
+                    aria-expanded={explanationOpen}
+                  >
+                    {explanationOpen ? "Hide" : "Show"}
+                    <ChevronDown
+                      size={15}
+                      className={explanationOpen ? "is-rotated" : ""}
+                      aria-hidden
+                    />
+                  </button>
+                )}
+              </div>
+              {(!isReview || explanationOpen) && (
+                <p className="ex-exp-body">
+                  {currentFeedback.explanation ||
+                    "No explanation was supplied for this question."}
+                </p>
+              )}
+            </section>
+          )}
         </main>
 
         {/* Question Navigator Panel (desktop sidebar + mobile sheet) */}
@@ -672,7 +785,7 @@ export function Runner({
         )}
         <aside
           id="questionNavigator"
-          className={`ex-nav-panel${navOpenMobile ? " is-open" : ""}`}
+          className={`ex-nav-panel${navOpenMobile ? " is-open" : ""}${!navVisibleDesktop ? " is-desktop-hidden" : ""}`}
           aria-label="Question navigator"
         >
           <div className="ex-nav-head">
@@ -681,7 +794,7 @@ export function Runner({
               <p className="ex-nav-sub">
                 {isReview
                   ? `${answeredCount} of ${questions.length} viewed`
-                  : `${questions.length - answeredCount} unanswered · ${flags.length} flagged`}
+                  : `${questions.length - answeredCount} unanswered · ${sessionFlaggedCount} flagged`}
               </p>
             </div>
             <button
@@ -721,7 +834,11 @@ export function Runner({
                   }}
                 >
                   <span className="tabular">{i + 1}</span>
-                  {isFlg && <span className="ex-cell-mark" aria-hidden>⚑</span>}
+                  {isFlg && (
+                    <span className="ex-cell-mark" aria-hidden>
+                      ⚑
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -801,6 +918,83 @@ export function Runner({
         )}
       </footer>
 
+      {/* Close (X) → Leave / Save Progress / Discard Attempt Modal */}
+      {exitModalOpen && (
+        <div
+          className="adm-modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="exExitSessionTitle"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !exitingAction) {
+              setExitModalOpen(false);
+            }
+          }}
+        >
+          <div className="ex-modal ex-exit-modal">
+            <div className="ex-modal-head">
+              <div>
+                <p className="ex-modal-kicker">{modeLabel}</p>
+                <h2 id="exExitSessionTitle">Leave this session?</h2>
+                <p className="ex-modal-sub">
+                  Your answers so far ({answeredCount}/{questions.length}) can
+                  be saved so you can continue where you left off.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="adm-modal-close"
+                onClick={() => setExitModalOpen(false)}
+                disabled={!!exitingAction}
+                aria-label="Stay in session"
+              >
+                <X size={18} aria-hidden />
+              </button>
+            </div>
+
+            <div className="ex-exit-stack">
+              <button
+                type="button"
+                className="adm-btn-primary ex-full-btn"
+                disabled={!!exitingAction}
+                onClick={() => setExitModalOpen(false)}
+              >
+                Keep studying
+              </button>
+
+              <button
+                type="button"
+                className="ex-ghost-btn ex-full-btn"
+                disabled={!!exitingAction}
+                onClick={() => void handleSaveAndExit()}
+              >
+                <LogOut size={15} aria-hidden />
+                {exitingAction === "save"
+                  ? "Saving progress…"
+                  : "Save progress & return to dashboard"}
+              </button>
+
+              {mode !== "live" && (
+                <button
+                  type="button"
+                  className="ex-danger-btn ex-full-btn"
+                  disabled={!!exitingAction}
+                  onClick={() => void handleDiscardAndExit()}
+                >
+                  <Trash2 size={15} aria-hidden />
+                  {exitingAction === "discard"
+                    ? "Discarding attempt…"
+                    : "Discard attempt"}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Interactive Clinical Calculator Modal */}
+      {calcOpen && <ClinicalCalculator onClose={() => setCalcOpen(false)} />}
+
       {/* Submit Confirmation Modal */}
       {confirmOpen && (
         <div
@@ -841,7 +1035,7 @@ export function Runner({
                 <span>Unanswered</span>
               </div>
               <div>
-                <strong className="tabular">{flags.length}</strong>
+                <strong className="tabular">{sessionFlaggedCount}</strong>
                 <span>Flagged</span>
               </div>
             </div>
@@ -867,103 +1061,243 @@ export function Runner({
         </div>
       )}
 
-      {/* Theme Picker Modal */}
+      {/* Home-Synced Theme Picker Modal */}
       {themeOpen && (
-        <div
-          className="adm-modal-overlay"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="exRunnerThemeTitle"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setThemeOpen(false);
-          }}
-        >
-          <div className="adm-theme-modal">
-            <header className="adm-theme-banner">
-              <div>
-                <h2 id="exRunnerThemeTitle">Choose a theme</h2>
-                <p>
-                  {activePalette.name} ·{" "}
-                  {activePalette.mode === "light" ? "Light" : "Dark"}
-                </p>
-              </div>
-              <button
-                type="button"
-                className="adm-modal-close on-banner"
-                onClick={() => setThemeOpen(false)}
-                aria-label="Close themes"
-              >
-                <X size={18} aria-hidden />
-              </button>
-            </header>
-            <div className="adm-theme-body">
-              {(["light", "dark"] as const).map((m) => (
-                <fieldset key={m} className="adm-palette-group">
-                  <legend>
-                    <span className="adm-legend-ico" aria-hidden>
-                      {m === "light" ? <Sun size={14} /> : <Moon size={14} />}
-                    </span>
-                    {m === "light" ? "Light themes" : "Dark themes"}
-                  </legend>
-                  <div className="adm-palette-grid">
-                    {PALETTE_LIST.filter((p) => p.mode === m).map((p) => {
-                      const selected = paletteKey === p.key;
-                      return (
-                        <button
-                          key={p.key}
-                          type="button"
-                          className={`adm-palette-card${selected ? " is-selected" : ""}`}
-                          onClick={() => handleChoosePalette(p.key)}
-                          aria-pressed={selected}
-                        >
-                          <span
-                            className="adm-palette-preview"
-                            style={{ background: p.bg, borderColor: p.line }}
-                            aria-hidden
-                          >
-                            <i className="adm-pp-pill" style={{ background: p.accent }} />
-                            <i
-                              className="adm-pp-wide"
-                              style={{
-                                background: `linear-gradient(125deg, ${p.word}, ${p.accent})`,
-                              }}
-                            />
-                            <i
-                              className="adm-pp-half"
-                              style={{ background: p.surface, borderColor: p.line }}
-                            />
-                            <i
-                              className="adm-pp-half"
-                              style={{ background: p.soft, borderColor: p.line }}
-                            />
-                          </span>
-                          <span className="adm-palette-meta">
-                            <span>{p.name}</span>
-                            {selected && (
-                              <span className="adm-palette-check" aria-hidden>
-                                <Check size={12} strokeWidth={3} />
-                              </span>
-                            )}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-              ))}
-              <div className="adm-theme-foot">
-                <button
-                  type="button"
-                  className="adm-btn-primary"
-                  onClick={() => setThemeOpen(false)}
-                >
-                  Done
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <ThemePickerModal
+          titleId="exRunnerThemeTitle"
+          paletteKey={paletteKey}
+          onChoose={handleChoosePalette}
+          onClose={() => setThemeOpen(false)}
+        />
       )}
+    </div>
+  );
+}
+
+function ClinicalCalculator({ onClose }: { onClose: () => void }) {
+  const [display, setDisplay] = useState("0");
+  const [stored, setStored] = useState<number | null>(null);
+  const [op, setOp] = useState<string | null>(null);
+  const [resetNext, setResetNext] = useState(false);
+
+  const expression =
+    stored !== null && op ? `${formatCalcNumber(stored)} ${op}` : "\u00A0";
+
+  const inputDigit = (digit: string) => {
+    if (resetNext || display === "Error") {
+      setDisplay(digit === "." ? "0." : digit);
+      setResetNext(false);
+      return;
+    }
+    if (digit === "." && display.includes(".")) return;
+    if (display === "0" && digit !== ".") {
+      setDisplay(digit);
+    } else if (display.length < 15) {
+      setDisplay(display + digit);
+    }
+  };
+
+  const handleOp = (nextOp: string) => {
+    const current = parseFloat(display);
+    if (Number.isNaN(current)) return;
+    if (stored !== null && op && !resetNext) {
+      const res = applyCalcOp(stored, current, op);
+      setStored(Number.isFinite(res) ? res : null);
+      setDisplay(formatCalcNumber(res));
+    } else {
+      setStored(current);
+    }
+    setOp(nextOp);
+    setResetNext(true);
+  };
+
+  const handleEquals = () => {
+    if (stored === null || !op) return;
+    const current = parseFloat(display);
+    if (Number.isNaN(current)) return;
+    const res = applyCalcOp(stored, current, op);
+    setDisplay(formatCalcNumber(res));
+    setStored(null);
+    setOp(null);
+    setResetNext(true);
+  };
+
+  const handleClear = () => {
+    setDisplay("0");
+    setStored(null);
+    setOp(null);
+    setResetNext(false);
+  };
+
+  const handleBackspace = () => {
+    if (resetNext || display === "Error") {
+      setDisplay("0");
+      setResetNext(false);
+      return;
+    }
+    setDisplay(display.length > 1 ? display.slice(0, -1) : "0");
+  };
+
+  const handleSign = () => {
+    const n = parseFloat(display);
+    if (!Number.isNaN(n) && n !== 0) {
+      setDisplay(formatCalcNumber(-n));
+    }
+  };
+
+  const handlePercent = () => {
+    const n = parseFloat(display);
+    if (!Number.isNaN(n)) {
+      setDisplay(formatCalcNumber(n / 100));
+    }
+  };
+
+  return (
+    <div
+      className="adm-modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="exCalcTitle"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="ex-modal ex-calc-modal">
+        <div className="ex-modal-head">
+          <div>
+            <p className="ex-modal-kicker">Exam tool</p>
+            <h2 id="exCalcTitle">Calculator</h2>
+          </div>
+          <button
+            type="button"
+            className="adm-modal-close"
+            onClick={onClose}
+            aria-label="Close calculator"
+          >
+            <X size={18} aria-hidden />
+          </button>
+        </div>
+
+        <div className="ex-calc-screen" aria-live="polite">
+          <span className="ex-calc-expr tabular">{expression}</span>
+          <strong className="ex-calc-val tabular">{display}</strong>
+        </div>
+
+        <div className="ex-calc-grid">
+          <button
+            type="button"
+            className="ex-calc-btn is-fn"
+            onClick={handleClear}
+          >
+            C
+          </button>
+          <button
+            type="button"
+            className="ex-calc-btn is-fn"
+            onClick={handleSign}
+          >
+            ±
+          </button>
+          <button
+            type="button"
+            className="ex-calc-btn is-fn"
+            onClick={handlePercent}
+          >
+            %
+          </button>
+          <button
+            type="button"
+            className={`ex-calc-btn is-op${op === "÷" ? " is-active" : ""}`}
+            onClick={() => handleOp("÷")}
+          >
+            ÷
+          </button>
+
+          {["7", "8", "9"].map((d) => (
+            <button
+              key={d}
+              type="button"
+              className="ex-calc-btn"
+              onClick={() => inputDigit(d)}
+            >
+              {d}
+            </button>
+          ))}
+          <button
+            type="button"
+            className={`ex-calc-btn is-op${op === "×" ? " is-active" : ""}`}
+            onClick={() => handleOp("×")}
+          >
+            ×
+          </button>
+
+          {["4", "5", "6"].map((d) => (
+            <button
+              key={d}
+              type="button"
+              className="ex-calc-btn"
+              onClick={() => inputDigit(d)}
+            >
+              {d}
+            </button>
+          ))}
+          <button
+            type="button"
+            className={`ex-calc-btn is-op${op === "-" ? " is-active" : ""}`}
+            onClick={() => handleOp("-")}
+          >
+            −
+          </button>
+
+          {["1", "2", "3"].map((d) => (
+            <button
+              key={d}
+              type="button"
+              className="ex-calc-btn"
+              onClick={() => inputDigit(d)}
+            >
+              {d}
+            </button>
+          ))}
+          <button
+            type="button"
+            className={`ex-calc-btn is-op${op === "+" ? " is-active" : ""}`}
+            onClick={() => handleOp("+")}
+          >
+            +
+          </button>
+
+          <button
+            type="button"
+            className="ex-calc-btn"
+            onClick={() => inputDigit("0")}
+          >
+            0
+          </button>
+          <button
+            type="button"
+            className="ex-calc-btn"
+            onClick={() => inputDigit(".")}
+          >
+            .
+          </button>
+          <button
+            type="button"
+            className="ex-calc-btn is-fn"
+            onClick={handleBackspace}
+            aria-label="Backspace"
+          >
+            <Delete size={17} aria-hidden />
+          </button>
+          <button
+            type="button"
+            className="ex-calc-btn is-eq"
+            onClick={handleEquals}
+          >
+            =
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

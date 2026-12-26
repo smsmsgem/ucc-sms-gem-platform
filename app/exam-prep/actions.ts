@@ -98,10 +98,10 @@ export async function startSession(
         module: z.string().trim().min(1).max(200),
         mode: z.enum(["practice", "exam", "review"]),
         selectionMode: z.enum(["quantity", "range"]).default("quantity"),
-        count: z.coerce.number().int().min(1).max(100).default(10),
+        count: z.coerce.number().int().min(1).max(150).default(10),
         rangeStart: z.coerce.number().int().min(1).max(10000).optional(),
         rangeEnd: z.coerce.number().int().min(1).max(10000).optional(),
-        minutes: z.coerce.number().int().min(1).max(180).default(30),
+        minutes: z.coerce.number().int().min(1).max(240).default(30),
         filter: z.enum(["all", "bookmarks", "mistakes"]).default("all"),
         topic: z.string().max(120).default(""),
       })
@@ -118,7 +118,7 @@ export async function startSession(
         topic: form.get("topic") ?? "",
       });
     if (!p.success) {
-      error = "Choose a valid study module, discipline, and 1–100 questions.";
+      error = "Choose a valid study module, discipline, and 1–150 questions.";
       return;
     }
     const d = p.data;
@@ -127,8 +127,8 @@ export async function startSession(
     if (d.selectionMode === "range") {
       const start = d.rangeStart ?? 1;
       const end = d.rangeEnd ?? start;
-      if (end < start || end - start + 1 > 100) {
-        error = "Choose a valid range of 1 to 100 questions (e.g. Q1–Q25).";
+      if (end < start || end - start + 1 > 150) {
+        error = "Choose a valid range of 1 to 150 questions (e.g. Q1–Q25).";
         return;
       }
       const rangeSize = end - start + 1;
@@ -188,11 +188,9 @@ export async function startSession(
     }
 
     const sessionTitle =
-      d.mode === "exam"
-        ? "Practice exam"
-        : d.mode === "review"
-          ? `${d.module} · ${disciplineLabel} (Review)`
-          : `${d.module} · ${disciplineLabel}`;
+      d.mode === "review"
+        ? `${d.module} · ${disciplineLabel} (Review)`
+        : `${d.module} · ${disciplineLabel}`;
 
     const initialAnswers = d.mode === "review" && questions[0] ? { [questions[0].id]: 1 } : {};
     const [row] = await run<{ id: string }>(
@@ -313,5 +311,34 @@ export async function bookmarkQuestion(id: string, question: string) {
         "INSERT INTO mcq_bookmarks VALUES($1,$2) ON CONFLICT DO NOTHING",
         [a.id, question],
       );
+  });
+}
+
+export async function discardAttempt(id: string) {
+  const a = await requireApprovedAccount();
+  if (!uuid.safeParse(id).success) redirect("/exam-prep");
+  await transaction(async (run) => {
+    await run(
+      "DELETE FROM mcq_attempts WHERE id=$1 AND owner_id=$2 AND cohort_id=$3 AND submitted_at IS NULL",
+      [id, a.id, a.cohort_id],
+    );
+  });
+  redirect("/exam-prep");
+}
+
+export async function toggleFlaggedQuestion(questionId: string) {
+  const a = await requireApprovedAccount();
+  if (!uuid.safeParse(questionId).success) return { flagged: false };
+  return transaction(async (run) => {
+    const existing = await run(
+      "DELETE FROM mcq_bookmarks WHERE owner_id=$1 AND question_id=$2 RETURNING question_id",
+      [a.id, questionId],
+    );
+    if (existing.length) return { flagged: false };
+    await run(
+      "INSERT INTO mcq_bookmarks VALUES($1,$2) ON CONFLICT DO NOTHING",
+      [a.id, questionId],
+    );
+    return { flagged: true };
   });
 }
