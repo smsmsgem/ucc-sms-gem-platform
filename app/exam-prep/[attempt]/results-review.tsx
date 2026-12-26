@@ -77,7 +77,9 @@ export function ResultsReview({
                 ? "Your result"
                 : "Session submitted"}
           </h1>
-          <p className="ex-modal-sub">{title}</p>
+          <p className="ex-modal-sub">
+            {title.replace(/\s*\((?:Review|Reviewed|Trial|Exam)\)\s*$/i, "").trim()}
+          </p>
         </div>
 
         {canReview && !isReviewMode && (
@@ -225,7 +227,7 @@ export function ResultsReview({
                           <span className="ex-opt-text">{opt}</span>
                           {isRightOpt && (
                             <span className="ex-opt-state is-correct">
-                              <CheckCircle2 size={15} aria-hidden /> Correct answer
+                              <CheckCircle2 size={15} aria-hidden /> Correct
                             </span>
                           )}
                           {isPickedWrong && (

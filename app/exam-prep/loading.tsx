@@ -39,7 +39,6 @@ export default function ExamPrepLoading() {
             <div className="app-skel ex-load-heading" />
             <div className="ex-load-head-pills">
               <div className="app-skel ex-load-chip" />
-              <div className="app-skel ex-load-chip" />
             </div>
           </div>
 

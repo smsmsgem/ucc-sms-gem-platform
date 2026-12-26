@@ -193,10 +193,7 @@ export async function startSession(
       if (cRow?.name) disciplineLabel = cRow.name;
     }
 
-    const sessionTitle =
-      d.mode === "review"
-        ? `${d.module} · ${disciplineLabel} (Review)`
-        : `${d.module} · ${disciplineLabel}`;
+    const sessionTitle = `${d.module} · ${disciplineLabel}`;
 
     const initialAnswers = d.mode === "review" && questions[0] ? { [questions[0].id]: 1 } : {};
     const [row] = await run<{ id: string }>(
@@ -214,7 +211,9 @@ export async function startSession(
     );
     return row.id;
   });
-  const confirmAnswers = form.get("confirmAnswers") === "true";
+  const modeVal = String(form.get("mode") ?? "");
+  const confirmAnswers =
+    modeVal === "practice" && form.get("confirmAnswers") === "true";
   if (id) {
     redirect("/exam-prep/" + id + (confirmAnswers ? "?confirm=1" : ""));
   }

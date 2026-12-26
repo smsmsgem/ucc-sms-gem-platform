@@ -10,7 +10,6 @@ import {
   ChevronRight,
   Clock,
   Delete,
-  Eye,
   Flag,
   Grid2x2,
   Lock,
@@ -69,26 +68,36 @@ function getServerPalette(): PaletteKey {
   return "pink";
 }
 
-const CONFIRM_EVENT = "mms-exam-confirm-change";
+const CONFIRM_PREF_KEY = "mms-exam-confirm-pref";
+const CONFIRM_PREF_EVENT = "mms-exam-confirm-pref-change";
 
 function subscribeConfirm(cb: () => void) {
-  window.addEventListener("storage", cb);
-  window.addEventListener(CONFIRM_EVENT, cb);
+  if (typeof window === "undefined") return () => {};
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === CONFIRM_PREF_KEY) cb();
+  };
+  window.addEventListener("storage", onStorage);
+  window.addEventListener(CONFIRM_PREF_EVENT, cb);
   return () => {
-    window.removeEventListener("storage", cb);
-    window.removeEventListener(CONFIRM_EVENT, cb);
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener(CONFIRM_PREF_EVENT, cb);
   };
 }
 
-function readStoredConfirm(attemptId: string, fallback: boolean): boolean {
+function readStoredConfirm(fallback: boolean): boolean {
+  if (typeof window === "undefined") return fallback;
   try {
-    const raw = window.localStorage.getItem(`mms-exam-confirm:${attemptId}`);
+    const raw = window.localStorage.getItem(CONFIRM_PREF_KEY);
     if (raw === "1") return true;
     if (raw === "0") return false;
   } catch {
     // ignore storage errors
   }
   return fallback;
+}
+
+function cleanSessionTitle(raw: string): string {
+  return raw.replace(/\s*\((?:Review|Reviewed|Trial|Exam)\)\s*$/i, "").trim();
 }
 
 function formatCountdown(ms: number) {
@@ -164,12 +173,12 @@ export function Runner({
   const [feedback, setFeedback] = useState(initialFeedback);
   const confirmEachAnswer = useSyncExternalStore(
     subscribeConfirm,
-    () => (isReview ? false : readStoredConfirm(id, initialConfirmEachAnswer)),
-    () => (isReview ? false : initialConfirmEachAnswer),
+    () => (isPractice ? readStoredConfirm(initialConfirmEachAnswer) : false),
+    () => (isPractice ? initialConfirmEachAnswer : false),
   );
   const [drafts, setDrafts] = useState<Record<string, number>>({});
   const [lockedIds, setLockedIds] = useState<string[]>(() =>
-    initialConfirmEachAnswer && !isReview ? Object.keys(initialAnswers) : [],
+    initialConfirmEachAnswer && isPractice ? Object.keys(initialAnswers) : [],
   );
   const [bookmarkedQIds, setBookmarkedQIds] =
     useState<string[]>(initialBookmarks);
@@ -178,7 +187,6 @@ export function Runner({
   const [status, setStatus] = useState("All answers saved");
   const [busy, setBusy] = useState(false);
   const [navOpenMobile, setNavOpenMobile] = useState(false);
-  const [navVisibleDesktop, setNavVisibleDesktop] = useState(true);
   const [themeOpen, setThemeOpen] = useState(false);
   const [calcOpen, setCalcOpen] = useState(false);
   const [exitModalOpen, setExitModalOpen] = useState(false);
@@ -220,28 +228,28 @@ export function Runner({
     applyPaletteToDocument(paletteKey);
   }, [paletteKey]);
 
-  // Persist initial Confirm-each-answer query param for resumed sessions
+  // Sync initial Trial query param into global user preference if unset
   useEffect(() => {
-    if (isReview || !initialConfirmEachAnswer) return;
+    if (!isPractice || !initialConfirmEachAnswer) return;
     try {
-      const key = `mms-exam-confirm:${id}`;
-      if (window.localStorage.getItem(key) === null) {
-        window.localStorage.setItem(key, "1");
-        window.dispatchEvent(new Event(CONFIRM_EVENT));
+      if (window.localStorage.getItem(CONFIRM_PREF_KEY) === null) {
+        window.localStorage.setItem(CONFIRM_PREF_KEY, "1");
+        window.dispatchEvent(new Event(CONFIRM_PREF_EVENT));
       }
     } catch {
       // Ignore storage errors
     }
-  }, [id, initialConfirmEachAnswer, isReview]);
+  }, [initialConfirmEachAnswer, isPractice]);
 
   const toggleConfirmEachAnswer = () => {
+    if (!isPractice) return;
     const next = !confirmEachAnswer;
     try {
-      window.localStorage.setItem(`mms-exam-confirm:${id}`, next ? "1" : "0");
+      window.localStorage.setItem(CONFIRM_PREF_KEY, next ? "1" : "0");
     } catch {
       // Ignore storage errors
     }
-    window.dispatchEvent(new Event(CONFIRM_EVENT));
+    window.dispatchEvent(new Event(CONFIRM_PREF_EVENT));
     if (!next) {
       setDrafts({});
     }
@@ -479,17 +487,6 @@ export function Runner({
     });
   }
 
-  function handleToggleNavigator() {
-    if (
-      typeof window !== "undefined" &&
-      window.matchMedia("(min-width: 960px)").matches
-    ) {
-      setNavVisibleDesktop((v) => !v);
-    } else {
-      setNavOpenMobile((v) => !v);
-    }
-  }
-
   async function handleSaveAndExit() {
     setExitingAction("save");
     if (!isReview) {
@@ -581,17 +578,13 @@ export function Runner({
         </div>
       </div>
 
-      {/* Focus Header: Theme Picker, Calculator, Question Navigator, Close (X) */}
+      {/* Focus Header: Theme Picker, Calculator, Close (X) */}
       <header className="ex-focus-header">
         <div className="ex-focus-left">
           <div className="ex-focus-title-wrap">
-            <h1>{title}</h1>
+            <h1>{cleanSessionTitle(title)}</h1>
             <p className="ex-focus-sub">
               <span className="ex-mode-dot-label">{modeLabel}</span>
-              <span aria-hidden>·</span>
-              <span className="tabular">
-                Question {index + 1} of {questions.length}
-              </span>
               {!isReview && (
                 <>
                   <span aria-hidden>·</span>
@@ -610,7 +603,7 @@ export function Runner({
               className={`ex-timer-box${remaining < 60000 ? " is-urgent" : ""}`}
               aria-label="Time remaining"
             >
-              <Clock size={15} aria-hidden />
+              <Clock size={15} strokeWidth={2} aria-hidden />
               <span className="tabular">{formatCountdown(remaining)}</span>
             </div>
           )}
@@ -622,7 +615,7 @@ export function Runner({
             aria-label="Choose theme"
             title="Choose theme"
           >
-            <Palette size={17} aria-hidden />
+            <Palette size={18} strokeWidth={2} aria-hidden />
           </button>
 
           <button
@@ -633,18 +626,7 @@ export function Runner({
             aria-label="Open calculator"
             title="Calculator"
           >
-            <Calculator size={17} aria-hidden />
-          </button>
-
-          <button
-            type="button"
-            className={`ex-icon-btn${navOpenMobile || navVisibleDesktop ? " is-active" : ""}`}
-            onClick={handleToggleNavigator}
-            aria-controls="questionNavigator"
-            aria-label="Toggle question navigator"
-            title="Question navigator"
-          >
-            <Grid2x2 size={17} aria-hidden />
+            <Calculator size={18} strokeWidth={2} aria-hidden />
           </button>
 
           <button
@@ -654,28 +636,19 @@ export function Runner({
             aria-label="Leave session"
             title="Close session"
           >
-            <X size={18} aria-hidden />
+            <X size={18} strokeWidth={2.2} aria-hidden />
           </button>
         </div>
       </header>
 
       {/* Main Split Stage */}
-      <div
-        className={`ex-stage${!navVisibleDesktop ? " is-nav-hidden" : ""}`}
-      >
+      <div className="ex-stage">
         <main className="ex-stage-main">
-          {/* Card 1: Question Surface (Flag button lives INSIDE the question card) */}
+          {/* Card 1: Question Surface (Flag & Bookmark live INSIDE the question card) */}
           <article className="ex-question-surface">
             <div className="ex-q-kicker ex-q-kicker-row">
               <div className="ex-q-kicker-left">
-                <span className="tabular">
-                  Question {index + 1} of {questions.length}
-                </span>
-                {isReview && (
-                  <span className="ex-q-review-text">
-                    <Eye size={13} aria-hidden /> Answer &amp; explanation shown
-                  </span>
-                )}
+                <span className="tabular">Question {index + 1}</span>
               </div>
 
               <div className="ex-card-tools">
@@ -738,7 +711,7 @@ export function Runner({
                       <span className="ex-opt-text">{option}</span>
                       {isCorrect && (
                         <span className="ex-opt-state is-correct">
-                          <CheckCircle2 size={16} aria-hidden /> Correct answer
+                          <CheckCircle2 size={16} aria-hidden /> Correct
                         </span>
                       )}
                     </div>
@@ -841,50 +814,52 @@ export function Runner({
                   </div>
                 </fieldset>
 
-                {/* Inline Confirm Each Answer Bar inside the Question Card */}
-                <div className="ex-q-confirm-bar">
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={confirmEachAnswer}
-                    className={`ex-q-confirm-toggle${confirmEachAnswer ? " is-on" : ""}`}
-                    onClick={toggleConfirmEachAnswer}
-                  >
-                    <span
-                      className={`ex-lock-switch is-sm${confirmEachAnswer ? " is-on" : ""}`}
-                      aria-hidden
+                {/* Inline Confirm Each Answer Bar inside the Question Card (Trial Mode Only) */}
+                {isPractice && (
+                  <div className="ex-q-confirm-bar">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={confirmEachAnswer}
+                      className={`ex-q-confirm-toggle${confirmEachAnswer ? " is-on" : ""}`}
+                      onClick={toggleConfirmEachAnswer}
                     >
-                      <span className="ex-lock-thumb" />
-                    </span>
-                    <span className="ex-q-confirm-toggle-label">
-                      Confirm each answer
-                    </span>
-                  </button>
-
-                  {confirmEachAnswer &&
-                    (!!currentFeedback ||
-                    lockedIds.includes(q.id) ||
-                    Object.hasOwn(initialAnswers, q.id) ? (
-                      <span className="ex-q-locked-badge">
-                        <Lock size={13} aria-hidden />
-                        Answer locked
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        className="ex-q-confirm-btn"
-                        disabled={
-                          busy ||
-                          remaining === 0 ||
-                          !Object.hasOwn(drafts, q.id)
-                        }
-                        onClick={handleConfirmCurrentAnswer}
+                      <span
+                        className={`ex-lock-switch is-sm${confirmEachAnswer ? " is-on" : ""}`}
+                        aria-hidden
                       >
-                        <Lock size={14} aria-hidden />
-                        <span>Confirm answer</span>
-                      </button>
-                    ))}
-                </div>
+                        <span className="ex-lock-thumb" />
+                      </span>
+                      <span className="ex-q-confirm-toggle-label">
+                        Confirm each answer
+                      </span>
+                    </button>
+
+                    {confirmEachAnswer &&
+                      (!!currentFeedback ||
+                      lockedIds.includes(q.id) ||
+                      Object.hasOwn(initialAnswers, q.id) ? (
+                        <span className="ex-q-locked-badge">
+                          <Lock size={13} aria-hidden />
+                          Answer locked
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="ex-q-confirm-btn"
+                          disabled={
+                            busy ||
+                            remaining === 0 ||
+                            !Object.hasOwn(drafts, q.id)
+                          }
+                          onClick={handleConfirmCurrentAnswer}
+                        >
+                          <Lock size={14} aria-hidden />
+                          <span>Confirm answer</span>
+                        </button>
+                      ))}
+                  </div>
+                )}
               </>
             )}
           </article>
@@ -912,12 +887,10 @@ export function Runner({
                     ))}
                   <strong>
                     {isReview
-                      ? `Explanation · Correct answer: ${String.fromCharCode(65 + currentFeedback.answer)}`
-                      : `${
-                          answers[q.id] === currentFeedback.answer
-                            ? "Correct"
-                            : "Incorrect"
-                        } · Correct answer: ${String.fromCharCode(65 + currentFeedback.answer)}`}
+                      ? "Explanation"
+                      : answers[q.id] === currentFeedback.answer
+                        ? "Correct"
+                        : "Incorrect"}
                   </strong>
                 </div>
                 {isReview && (
@@ -956,7 +929,7 @@ export function Runner({
         )}
         <aside
           id="questionNavigator"
-          className={`ex-nav-panel${navOpenMobile ? " is-open" : ""}${!navVisibleDesktop ? " is-desktop-hidden" : ""}`}
+          className={`ex-nav-panel${navOpenMobile ? " is-open" : ""}`}
           aria-label="Question navigator"
         >
           <div className="ex-nav-head">
@@ -1007,7 +980,7 @@ export function Runner({
                   <span className="tabular">{i + 1}</span>
                   {isFlg && (
                     <span className="ex-cell-mark" aria-hidden>
-                      ⚑
+                      <Flag size={9} fill="currentColor" />
                     </span>
                   )}
                 </button>

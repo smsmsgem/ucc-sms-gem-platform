@@ -42,6 +42,8 @@ type SortKey = "starred" | "az" | "most" | "starred_only";
 
 const FAV_KEY = "mms-exam-fav-modules";
 const FAV_EVENT = "mms-exam-fav-change";
+const CONFIRM_PREF_KEY = "mms-exam-confirm-pref";
+const CONFIRM_PREF_EVENT = "mms-exam-confirm-pref-change";
 const PRESET_COUNTS = [10, 20, 30, 50, 75, 100, 150] as const;
 
 const SORT_OPTIONS: { value: SortKey; label: string; desc: string }[] = [
@@ -75,6 +77,41 @@ function readFavoritesRaw(): string {
 
 function getServerFavoritesRaw(): string {
   return "[]";
+}
+
+function subscribeConfirmPref(onStoreChange: () => void) {
+  if (typeof window === "undefined") return () => {};
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === CONFIRM_PREF_KEY) onStoreChange();
+  };
+  window.addEventListener("storage", onStorage);
+  window.addEventListener(CONFIRM_PREF_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener(CONFIRM_PREF_EVENT, onStoreChange);
+  };
+}
+
+function readConfirmPref(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(CONFIRM_PREF_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function getServerConfirmPref(): boolean {
+  return false;
+}
+
+function writeConfirmPref(next: boolean) {
+  try {
+    window.localStorage.setItem(CONFIRM_PREF_KEY, next ? "1" : "0");
+    window.dispatchEvent(new Event(CONFIRM_PREF_EVENT));
+  } catch {
+    // Ignore storage limits
+  }
 }
 
 const FOLDER_ACCENTS = [
@@ -123,8 +160,6 @@ export function ModuleLibrary({
   search,
   onClearSearch,
   activeMode,
-  reviewModeOn,
-  onToggleReviewMode,
   activeModule,
   onSelectModule,
 }: {
@@ -132,8 +167,6 @@ export function ModuleLibrary({
   search: string;
   onClearSearch: () => void;
   activeMode: StudyMode;
-  reviewModeOn: boolean;
-  onToggleReviewMode: () => void;
   activeModule: string | null;
   onSelectModule: (moduleName: string | null) => void;
 }) {
@@ -306,16 +339,6 @@ export function ModuleLibrary({
             <div className="ex-drill-bar-right">
               <button
                 type="button"
-                className={`ex-review-pill-btn${reviewModeOn ? " is-active" : ""}`}
-                onClick={onToggleReviewMode}
-                aria-pressed={reviewModeOn}
-              >
-                <Eye size={13} aria-hidden />
-                <span>{reviewModeOn ? "Review On" : "Review Mode"}</span>
-              </button>
-
-              <button
-                type="button"
                 className={`ex-drill-star${favorites.includes(activeModuleObj.name) ? " is-starred" : ""}`}
                 onClick={() => toggleFavorite(activeModuleObj.name)}
                 aria-pressed={favorites.includes(activeModuleObj.name)}
@@ -444,21 +467,11 @@ export function ModuleLibrary({
         </div>
       ) : (
         <>
-          {/* Study Modules Header + Review Mode Pill Beside Starred-First Filter */}
+          {/* Study Modules Header + Filter */}
           <div className="ex-modules-row-head">
             <h2 className="ex-section-title">Study Modules</h2>
 
             <div className="ex-modules-row-actions">
-              <button
-                type="button"
-                className={`ex-review-pill-btn${reviewModeOn ? " is-active" : ""}`}
-                onClick={onToggleReviewMode}
-                aria-pressed={reviewModeOn}
-              >
-                <Eye size={13} aria-hidden />
-                <span>{reviewModeOn ? "Review On" : "Review Mode"}</span>
-              </button>
-
               <div className="ex-filter-wrap" ref={filterMenuRef}>
                 <button
                   type="button"
@@ -681,7 +694,11 @@ function SessionSetupModal({
   const maxSelectable = Math.min(150, Math.max(1, selection.available));
   const [count, setCount] = useState<number>(Math.min(10, maxSelectable));
   const [shuffleQuestions, setShuffleQuestions] = useState<boolean>(true);
-  const [confirmEachAnswer, setConfirmEachAnswer] = useState<boolean>(false);
+  const confirmEachAnswer = useSyncExternalStore(
+    subscribeConfirmPref,
+    readConfirmPref,
+    getServerConfirmPref,
+  );
   const [minutes, setMinutes] = useState<number>(
     Math.max(5, Math.min(240, Math.ceil(Math.min(10, maxSelectable) * 1.5))),
   );
@@ -757,7 +774,7 @@ function SessionSetupModal({
                 type="hidden"
                 name="confirmAnswers"
                 value={
-                  mode !== "review" && confirmEachAnswer ? "true" : "false"
+                  mode === "practice" && confirmEachAnswer ? "true" : "false"
                 }
               />
               <input type="hidden" name="topic" value="" />
@@ -891,13 +908,13 @@ function SessionSetupModal({
                     </span>
                   </button>
 
-                  {mode !== "review" && (
+                  {mode === "practice" && (
                     <button
                       type="button"
                       className={`ex-lock-row${confirmEachAnswer ? " is-locked" : ""}`}
                       role="switch"
                       aria-checked={confirmEachAnswer}
-                      onClick={() => setConfirmEachAnswer((v) => !v)}
+                      onClick={() => writeConfirmPref(!confirmEachAnswer)}
                     >
                       <span className="ex-lock-ico" aria-hidden>
                         <Lock size={14} />

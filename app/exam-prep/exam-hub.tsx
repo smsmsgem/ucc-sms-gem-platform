@@ -52,7 +52,22 @@ export type PastScoreItem = {
 };
 
 function cleanResumeTitle(raw: string): string {
-  return raw.replace(/\s*\(Review\)\s*$/i, "").trim();
+  return raw.replace(/\s*\((?:Review|Reviewed|Trial|Exam)\)\s*$/i, "").trim();
+}
+
+function splitSessionTitle(raw: string): {
+  moduleName: string;
+  disciplineName: string | null;
+} {
+  const cleaned = cleanResumeTitle(raw);
+  const parts = cleaned.split(/\s*·\s*/);
+  if (parts.length >= 2) {
+    return {
+      moduleName: parts[0].trim(),
+      disciplineName: parts.slice(1).join(" · ").trim() || null,
+    };
+  }
+  return { moduleName: cleaned, disciplineName: null };
 }
 
 export function ExamHub({
@@ -81,7 +96,6 @@ export function ExamHub({
   initialReviewMode?: boolean;
 }) {
   const [search, setSearch] = useState("");
-  const [reviewModeOn, setReviewModeOn] = useState(initialReviewMode);
   const [activeModule, setActiveModule] = useState<string | null>(null);
   const [bookmarkModalOpen, setBookmarkModalOpen] = useState(false);
   const [bookmarkedList, setBookmarkedList] =
@@ -89,7 +103,7 @@ export function ExamHub({
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
   const [removingId, setRemovingId] = useState<string | null>(null);
 
-  const effectiveMode: StudyMode = reviewModeOn ? "review" : "practice";
+  const effectiveMode: StudyMode = initialReviewMode ? "review" : "practice";
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -164,8 +178,6 @@ export function ExamHub({
             search={search}
             onClearSearch={() => setSearch("")}
             activeMode={effectiveMode}
-            reviewModeOn={reviewModeOn}
-            onToggleReviewMode={() => setReviewModeOn((v) => !v)}
             activeModule={activeModule}
             onSelectModule={setActiveModule}
           />
@@ -285,13 +297,11 @@ export function ExamHub({
               search={search}
               onClearSearch={() => setSearch("")}
               activeMode={effectiveMode}
-              reviewModeOn={reviewModeOn}
-              onToggleReviewMode={() => setReviewModeOn((v) => !v)}
               activeModule={activeModule}
               onSelectModule={setActiveModule}
             />
 
-            {/* Review Sessions (Rectangular Cards) */}
+            {/* Review Sessions (Full-Width Clean Cards with Actionable Review Pill) */}
             <section
               className="ex-sessions-section"
               aria-label="Review sessions"
@@ -305,11 +315,9 @@ export function ExamHub({
                   {pastScores.map((item) => {
                     const isExam = item.mode === "exam";
                     const isReview = item.mode === "review";
-                    const modeLabel = isExam
-                      ? "Exam Mode"
-                      : isReview
-                        ? "Review Mode"
-                        : "Trial Mode";
+                    const { moduleName, disciplineName } = splitSessionTitle(
+                      item.title,
+                    );
                     const pct =
                       !isReview &&
                       item.score !== null &&
@@ -326,43 +334,39 @@ export function ExamHub({
                             : " is-low";
 
                     return (
-                      <Link
+                      <article
                         key={item.id}
-                        href={`/exam-prep/${item.id}`}
                         className="ex-session-rect-card"
                       >
-                        <span
-                          className={`ex-session-rect-ico${isExam ? " is-exam" : isReview ? " is-review" : ""}`}
-                          aria-hidden
-                        >
-                          {isExam ? (
-                            <Timer size={16} />
-                          ) : isReview ? (
-                            <Eye size={16} />
-                          ) : (
-                            <CheckCircle2 size={16} />
-                          )}
-                        </span>
-
-                        <div className="ex-session-rect-copy">
-                          <strong>{cleanResumeTitle(item.title)}</strong>
-                          <span className="ex-session-rect-meta">
-                            <span>{modeLabel}</span>
-                            <span aria-hidden>·</span>
-                            <span className="tabular">
-                              {item.questionCount}Q
-                            </span>
-                            <span aria-hidden>·</span>
-                            <span>{item.dateLabel}</span>
+                        <div className="ex-session-card-top">
+                          <span
+                            className={`ex-session-rect-ico${isExam ? " is-exam" : isReview ? " is-review" : ""}`}
+                            aria-hidden
+                          >
+                            {isExam ? (
+                              <Timer size={17} />
+                            ) : isReview ? (
+                              <Eye size={17} />
+                            ) : (
+                              <CheckCircle2 size={17} />
+                            )}
                           </span>
-                        </div>
 
-                        <div className="ex-session-rect-right">
-                          {isReview ? (
-                            <span className="ex-session-score is-review">
-                              Reviewed
+                          <div className="ex-session-rect-copy">
+                            <span className="ex-session-kicker">
+                              Review session
                             </span>
-                          ) : pct !== null ? (
+                            <strong className="ex-session-module">
+                              {moduleName}
+                            </strong>
+                            {disciplineName && (
+                              <span className="ex-session-discipline">
+                                {disciplineName}
+                              </span>
+                            )}
+                          </div>
+
+                          {pct !== null && (
                             <span
                               className={`ex-session-score tabular${scoreClass}`}
                             >
@@ -371,16 +375,26 @@ export function ExamHub({
                                 {item.score}/{item.questionCount}
                               </small>
                             </span>
-                          ) : (
-                            <span className="ex-session-score">Done</span>
                           )}
-                          <ArrowRight
-                            size={15}
-                            className="ex-session-arrow"
-                            aria-hidden
-                          />
                         </div>
-                      </Link>
+
+                        <div className="ex-session-card-foot">
+                          <span className="ex-session-rect-meta tabular">
+                            {item.questionCount}{" "}
+                            {item.questionCount === 1
+                              ? "question"
+                              : "questions"}
+                          </span>
+
+                          <Link
+                            href={`/exam-prep/${item.id}`}
+                            className="ex-session-review-pill"
+                          >
+                            <span>Review</span>
+                            <ArrowRight size={14} aria-hidden />
+                          </Link>
+                        </div>
+                      </article>
                     );
                   })}
                 </div>
