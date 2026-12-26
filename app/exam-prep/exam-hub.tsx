@@ -168,7 +168,7 @@ export function ExamHub({
         className={`ex-hdr-mode-btn${!reviewModeOn && headerMode === "practice" ? " is-active" : ""}`}
         onClick={() => handleSelectHeaderMode("practice")}
       >
-        <CheckCircle2 size={14} aria-hidden />
+        <CheckCircle2 size={14} className="ex-mode-ico" aria-hidden />
         <span>Trial</span>
       </button>
       <button
@@ -177,7 +177,7 @@ export function ExamHub({
         className={`ex-hdr-mode-btn${!reviewModeOn && headerMode === "exam" ? " is-active" : ""}`}
         onClick={() => handleSelectHeaderMode("exam")}
       >
-        <Timer size={14} aria-hidden />
+        <Timer size={14} className="ex-mode-ico" aria-hidden />
         <span>Exam</span>
       </button>
     </div>
@@ -186,14 +186,14 @@ export function ExamHub({
   return (
     <ExamShell
       role={role}
+      heroGradient
       notifications={notifications}
       headerControls={
         <>
-          <div className="ex-hdr-search-desktop">{searchInput}</div>
+          <div className="ex-hdr-search-slot">{searchInput}</div>
           {modeToggle}
         </>
       }
-      mobileHeaderExtra={searchInput}
     >
       <div className="ex-page">
         {activeModule ? (
@@ -204,67 +204,93 @@ export function ExamHub({
             activeMode={effectiveMode}
             activeModule={activeModule}
             onSelectModule={setActiveModule}
-            reviewModeOn={reviewModeOn}
-            onToggleReviewMode={() => setReviewModeOn((v) => !v)}
           />
         ) : (
           <>
-            {/* 4 Square Statistics Cards right at the top (4 on 1 row desktop, 2x2 small screen) */}
-            <section
-              className="ex-kpi-grid"
-              aria-label="Your study statistics"
-            >
-              <div className="ex-kpi-card">
-                <span className="ex-kpi-icon is-accent" aria-hidden>
-                  <CheckCircle2 size={20} />
-                </span>
-                <strong className="ex-kpi-value tabular">
-                  {stats.questionsAnswered}
-                </strong>
-                <span className="ex-kpi-label">Answered</span>
-              </div>
+            {/* Top Band: 4 Compact Square Statistics Cards + Dedicated Review Mode Card */}
+            <div className="ex-top-band">
+              <section
+                className="ex-kpi-grid"
+                aria-label="Your study statistics"
+              >
+                <div className="ex-kpi-card">
+                  <span className="ex-kpi-icon is-accent" aria-hidden>
+                    <CheckCircle2 size={15} />
+                  </span>
+                  <strong className="ex-kpi-value tabular">
+                    {stats.questionsAnswered}
+                  </strong>
+                  <span className="ex-kpi-label">Answered</span>
+                </div>
 
-              <div className="ex-kpi-card">
-                <span className="ex-kpi-icon is-ok" aria-hidden>
-                  <Target size={20} />
-                </span>
-                <strong className="ex-kpi-value tabular">
-                  {stats.accuracy !== null ? `${stats.accuracy}%` : "0%"}
-                </strong>
-                <span className="ex-kpi-label">Accuracy</span>
-              </div>
+                <div className="ex-kpi-card">
+                  <span className="ex-kpi-icon is-ok" aria-hidden>
+                    <Target size={15} />
+                  </span>
+                  <strong className="ex-kpi-value tabular">
+                    {stats.accuracy !== null ? `${stats.accuracy}%` : "0%"}
+                  </strong>
+                  <span className="ex-kpi-label">Accuracy</span>
+                </div>
 
-              <div className="ex-kpi-card">
-                <span className="ex-kpi-icon is-streak" aria-hidden>
-                  <Flame size={20} />
-                </span>
-                <strong className="ex-kpi-value tabular">
-                  {stats.studyStreak}{" "}
-                  <small>{stats.studyStreak === 1 ? "day" : "days"}</small>
-                </strong>
-                <span className="ex-kpi-label">Study streak</span>
-              </div>
+                <div className="ex-kpi-card">
+                  <span className="ex-kpi-icon is-streak" aria-hidden>
+                    <Flame size={15} />
+                  </span>
+                  <strong className="ex-kpi-value tabular">
+                    {stats.studyStreak}{" "}
+                    <small>d</small>
+                  </strong>
+                  <span className="ex-kpi-label">Streak</span>
+                </div>
 
+                <button
+                  type="button"
+                  className="ex-kpi-card is-interactive"
+                  onClick={() => setBookmarkModalOpen(true)}
+                  aria-haspopup="dialog"
+                >
+                  <span className="ex-kpi-icon is-bookmark" aria-hidden>
+                    <Bookmark size={15} />
+                  </span>
+                  <strong className="ex-kpi-value tabular">
+                    {bookmarkedList.length}
+                  </strong>
+                  <span className="ex-kpi-label ex-kpi-action-hint">
+                    Saved
+                    <ChevronRight size={11} aria-hidden />
+                  </span>
+                </button>
+              </section>
+
+              {/* Dedicated Review Mode Card */}
               <button
                 type="button"
-                className="ex-kpi-card is-interactive"
-                onClick={() => setBookmarkModalOpen(true)}
-                aria-haspopup="dialog"
+                className={`ex-review-card${reviewModeOn ? " is-active" : ""}`}
+                aria-pressed={reviewModeOn}
+                onClick={() => setReviewModeOn((v) => !v)}
               >
-                <span className="ex-kpi-icon is-bookmark" aria-hidden>
-                  <Bookmark size={20} />
+                <span className="ex-review-card-ico" aria-hidden>
+                  <Eye size={18} />
                 </span>
-                <strong className="ex-kpi-value tabular">
-                  {bookmarkedList.length}
-                </strong>
-                <span className="ex-kpi-label ex-kpi-action-hint">
-                  Bookmarked
-                  <ChevronRight size={13} aria-hidden />
+                <span className="ex-review-card-copy">
+                  <strong>Review Mode</strong>
+                  <span>
+                    {reviewModeOn
+                      ? "Active · answers & explanations open"
+                      : "Read with answers & explanations shown"}
+                  </span>
+                </span>
+                <span
+                  className={`ex-review-switch${reviewModeOn ? " is-on" : ""}`}
+                  aria-hidden
+                >
+                  <span className="ex-review-switch-thumb" />
                 </span>
               </button>
-            </section>
+            </div>
 
-            {/* Solid-Color Continue Where You Left Off Card (No outline, minimal text, built-in progress tracker) */}
+            {/* Word-of-the-Day-Matched Gradient Continue Where You Left Off Card */}
             {activeSession && (
               <section
                 className="ex-resume-card"
@@ -310,27 +336,6 @@ export function ExamHub({
               </section>
             )}
 
-            {/* Review Mode Active Notice */}
-            {reviewModeOn && (
-              <div className="ex-mode-banner" role="status">
-                <Eye size={18} aria-hidden />
-                <div>
-                  <strong>Review Mode active</strong>
-                  <span>
-                    Open any folder and discipline to study with answers and
-                    explanations revealed.
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className="ex-banner-dismiss"
-                  onClick={() => setReviewModeOn(false)}
-                >
-                  Exit
-                </button>
-              </div>
-            )}
-
             {/* Study Modules Folder Grid */}
             <ModuleLibrary
               courses={courses}
@@ -339,32 +344,34 @@ export function ExamHub({
               activeMode={effectiveMode}
               activeModule={activeModule}
               onSelectModule={setActiveModule}
-              reviewModeOn={reviewModeOn}
-              onToggleReviewMode={() => setReviewModeOn((v) => !v)}
             />
 
-            {/* Past Scores */}
-            <section className="ex-history-card" aria-label="Past scores">
-              <div className="ex-section-head">
-                <h2>Past Scores</h2>
-                <p>
+            {/* Review Sessions (Rectangular Cards) */}
+            <section
+              className="ex-sessions-section"
+              aria-label="Review sessions"
+            >
+              <div className="ex-sessions-head">
+                <h2 className="ex-section-title">Review Sessions</h2>
+                <p className="ex-sessions-sub">
                   {pastScores.length
-                    ? "Tap any completed session to review your answers and explanations."
-                    : "Your completed scores will appear here."}
+                    ? "Open any completed session to review answers and explanations."
+                    : "Completed sessions ready to review will appear here."}
                 </p>
               </div>
 
               {pastScores.length > 0 ? (
-                <div className="ex-history-list">
+                <div className="ex-session-rect-grid">
                   {pastScores.map((item) => {
-                    const modeLabel =
-                      item.mode === "exam"
-                        ? "Exam Mode"
-                        : item.mode === "review"
-                          ? "Review Mode"
-                          : "Trial Mode";
+                    const isExam = item.mode === "exam";
+                    const isReview = item.mode === "review";
+                    const modeLabel = isExam
+                      ? "Exam Mode"
+                      : isReview
+                        ? "Review Mode"
+                        : "Trial Mode";
                     const pct =
-                      item.mode !== "review" &&
+                      !isReview &&
                       item.score !== null &&
                       item.questionCount > 0
                         ? Math.round((item.score / item.questionCount) * 100)
@@ -382,11 +389,24 @@ export function ExamHub({
                       <Link
                         key={item.id}
                         href={`/exam-prep/${item.id}`}
-                        className="ex-history-row"
+                        className="ex-session-rect-card"
                       >
-                        <div className="ex-history-main">
-                          <strong>{item.title}</strong>
-                          <span className="ex-meta-line">
+                        <span
+                          className={`ex-session-rect-ico${isExam ? " is-exam" : isReview ? " is-review" : ""}`}
+                          aria-hidden
+                        >
+                          {isExam ? (
+                            <Timer size={16} />
+                          ) : isReview ? (
+                            <Eye size={16} />
+                          ) : (
+                            <CheckCircle2 size={16} />
+                          )}
+                        </span>
+
+                        <div className="ex-session-rect-copy">
+                          <strong>{cleanResumeTitle(item.title)}</strong>
+                          <span className="ex-session-rect-meta">
                             <span>{modeLabel}</span>
                             <span aria-hidden>·</span>
                             <span className="tabular">
@@ -396,34 +416,46 @@ export function ExamHub({
                             <span>{item.dateLabel}</span>
                           </span>
                         </div>
-                        <div className="ex-history-right">
-                          {item.mode === "review" ? (
-                            <span className="ex-score-chip is-review">
-                              <CheckCircle2 size={14} aria-hidden />
+
+                        <div className="ex-session-rect-right">
+                          {isReview ? (
+                            <span className="ex-session-score is-review">
                               Reviewed
                             </span>
                           ) : pct !== null ? (
                             <span
-                              className={`ex-score-chip tabular${scoreClass}`}
+                              className={`ex-session-score tabular${scoreClass}`}
                             >
-                              {pct}% · {item.score}/{item.questionCount}
+                              <b>{pct}%</b>
+                              <small>
+                                {item.score}/{item.questionCount}
+                              </small>
                             </span>
                           ) : (
-                            <span className="ex-score-chip">Submitted</span>
+                            <span className="ex-session-score">Done</span>
                           )}
-                          <ArrowRight size={15} aria-hidden />
+                          <ArrowRight
+                            size={15}
+                            className="ex-session-arrow"
+                            aria-hidden
+                          />
                         </div>
                       </Link>
                     );
                   })}
                 </div>
               ) : (
-                <div className="ex-past-empty">
-                  <Target size={20} aria-hidden />
-                  <span>
-                    Complete your first Trial or Exam block to see your score
-                    history and answer reviews.
+                <div className="ex-session-empty-rect">
+                  <span className="ex-session-rect-ico" aria-hidden>
+                    <Target size={17} />
                   </span>
+                  <div className="ex-session-rect-copy">
+                    <strong>No completed sessions yet</strong>
+                    <span className="ex-session-rect-meta">
+                      Finish a Trial or Exam block to review your answers and
+                      explanations here.
+                    </span>
+                  </div>
                 </div>
               )}
             </section>

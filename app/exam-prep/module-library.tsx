@@ -103,8 +103,6 @@ export function ModuleLibrary({
   activeMode,
   activeModule,
   onSelectModule,
-  reviewModeOn = false,
-  onToggleReviewMode,
 }: {
   courses: ExamCourse[];
   search: string;
@@ -112,8 +110,6 @@ export function ModuleLibrary({
   activeMode: StudyMode;
   activeModule: string | null;
   onSelectModule: (moduleName: string | null) => void;
-  reviewModeOn?: boolean;
-  onToggleReviewMode?: () => void;
 }) {
   const [sort, setSort] = useState<SortKey>("starred");
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
@@ -422,24 +418,11 @@ export function ModuleLibrary({
         </div>
       ) : (
         <>
-          {/* Clean Study Modules Header + Review Mode Pill + Theme-Matched Filter Menu */}
+          {/* Clean Study Modules Header + Theme-Matched Filter Menu */}
           <div className="ex-modules-row-head">
             <h2 className="ex-section-title">Study Modules</h2>
 
-            <div className="ex-modules-row-actions">
-              {onToggleReviewMode && (
-                <button
-                  type="button"
-                  aria-pressed={reviewModeOn}
-                  className={`ex-review-pill-btn${reviewModeOn ? " is-active" : ""}`}
-                  onClick={onToggleReviewMode}
-                >
-                  <Eye size={14} aria-hidden />
-                  <span>{reviewModeOn ? "Review On" : "Review"}</span>
-                </button>
-              )}
-
-              <div className="ex-filter-wrap" ref={filterMenuRef}>
+            <div className="ex-filter-wrap" ref={filterMenuRef}>
               <button
                 type="button"
                 className={`ex-filter-trigger${filterMenuOpen ? " is-open" : ""}`}
@@ -492,7 +475,6 @@ export function ModuleLibrary({
                 )}
               </div>
             </div>
-          </div>
 
           {filteredModules.length ? (
             <div className="ex-folder-grid">
