@@ -104,6 +104,7 @@ export async function startSession(
         minutes: z.coerce.number().int().min(1).max(240).default(30),
         filter: z.enum(["all", "bookmarks", "mistakes"]).default("all"),
         topic: z.string().max(120).default(""),
+        lockOrder: z.enum(["true", "false"]).default("false"),
       })
       .safeParse({
         course: form.get("course"),
@@ -116,6 +117,7 @@ export async function startSession(
         minutes: form.get("minutes") || 30,
         filter: form.get("filter") || "all",
         topic: form.get("topic") ?? "",
+        lockOrder: form.get("lockOrder") === "true" ? "true" : "false",
       });
     if (!p.success) {
       error = "Choose a valid study module, discipline, and 1–150 questions.";
@@ -155,6 +157,10 @@ export async function startSession(
         return;
       }
     } else {
+      const orderClause =
+        d.lockOrder === "true"
+          ? "ORDER BY q.created_at ASC, q.id ASC"
+          : "ORDER BY random()";
       questions = await run<AttemptQuestion>(
         `SELECT r.id,q.id AS "questionId",r.stem,r.options,r.answer,r.explanation
          FROM mcq_questions q
@@ -169,7 +175,7 @@ export async function startSession(
            AND ($4='all'
              OR ($4='bookmarks' AND EXISTS(SELECT 1 FROM mcq_bookmarks b WHERE b.question_id=q.id AND b.owner_id=$5))
              OR ($4='mistakes' AND EXISTS(SELECT 1 FROM mcq_attempts a CROSS JOIN LATERAL jsonb_array_elements(a.questions) item WHERE a.owner_id=$5 AND a.mode NOT IN ('live','review') AND a.submitted_at IS NOT NULL AND item->>'questionId'=q.id::text AND (a.answers->>(item->>'id'))::integer IS DISTINCT FROM (item->>'answer')::integer)))
-         ORDER BY random() LIMIT $6`,
+         ${orderClause} LIMIT $6`,
         [a.cohort_id, d.course, d.topic, d.filter, a.id, d.count, d.module],
       );
       if (questions.length < d.count) {

@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  CheckCircle2,
   ChevronDown,
   Clock,
   Eye,
@@ -12,12 +13,12 @@ import {
   GraduationCap,
   Hash,
   Layers,
+  Lock,
   Search,
   Shuffle,
   SlidersHorizontal,
   Star,
   Timer,
-  CheckCircle2,
   X,
 } from "lucide-react";
 import {
@@ -88,12 +89,34 @@ const FOLDER_ACCENTS = [
   "#15803d",
 ];
 
-function accentFor(label: string) {
+// Rich, high-contrast jewel gradients for borderless discipline cards (all >7:1 with #fff)
+const DISCIPLINE_GRADIENTS = [
+  { from: "#1d4ed8", mid: "#2563eb", to: "#3b82f6" },
+  { from: "#0f5c54", mid: "#0f766e", to: "#14b8a6" },
+  { from: "#5b21b6", mid: "#6d28d9", to: "#8b5cf6" },
+  { from: "#9f1239", mid: "#be123c", to: "#e11d48" },
+  { from: "#075985", mid: "#0369a1", to: "#0284c7" },
+  { from: "#166534", mid: "#15803d", to: "#16a34a" },
+  { from: "#92400e", mid: "#b45309", to: "#d97706" },
+  { from: "#6b21a8", mid: "#7e22ce", to: "#a855f7" },
+] as const;
+
+function hashString(label: string) {
   let hash = 0;
   for (let i = 0; i < label.length; i++) {
     hash = (hash * 31 + label.charCodeAt(i)) >>> 0;
   }
-  return FOLDER_ACCENTS[hash % FOLDER_ACCENTS.length];
+  return hash;
+}
+
+function accentFor(label: string) {
+  return FOLDER_ACCENTS[hashString(label) % FOLDER_ACCENTS.length];
+}
+
+function gradientForDiscipline(label: string, idx: number) {
+  return DISCIPLINE_GRADIENTS[
+    (hashString(label) + idx) % DISCIPLINE_GRADIENTS.length
+  ];
 }
 
 export function ModuleLibrary({
@@ -101,6 +124,8 @@ export function ModuleLibrary({
   search,
   onClearSearch,
   activeMode,
+  reviewModeOn,
+  onToggleReviewMode,
   activeModule,
   onSelectModule,
 }: {
@@ -108,6 +133,8 @@ export function ModuleLibrary({
   search: string;
   onClearSearch: () => void;
   activeMode: StudyMode;
+  reviewModeOn: boolean;
+  onToggleReviewMode: () => void;
   activeModule: string | null;
   onSelectModule: (moduleName: string | null) => void;
 }) {
@@ -274,35 +301,47 @@ export function ModuleLibrary({
               onClick={() => onSelectModule(null)}
             >
               <ArrowLeft size={16} aria-hidden />
-              Back to Study Modules
+              Study Modules
             </button>
 
-            <button
-              type="button"
-              className={`ex-drill-star${favorites.includes(activeModuleObj.name) ? " is-starred" : ""}`}
-              onClick={() => toggleFavorite(activeModuleObj.name)}
-              aria-pressed={favorites.includes(activeModuleObj.name)}
-              aria-label={
-                favorites.includes(activeModuleObj.name)
-                  ? `Unstar ${activeModuleObj.name}`
-                  : `Star ${activeModuleObj.name}`
-              }
-            >
-              <Star
-                size={16}
-                fill={
+            <div className="ex-drill-bar-right">
+              <button
+                type="button"
+                className={`ex-review-pill-btn${reviewModeOn ? " is-active" : ""}`}
+                onClick={onToggleReviewMode}
+                aria-pressed={reviewModeOn}
+              >
+                <Eye size={13} aria-hidden />
+                <span>{reviewModeOn ? "Review On" : "Review Mode"}</span>
+              </button>
+
+              <button
+                type="button"
+                className={`ex-drill-star${favorites.includes(activeModuleObj.name) ? " is-starred" : ""}`}
+                onClick={() => toggleFavorite(activeModuleObj.name)}
+                aria-pressed={favorites.includes(activeModuleObj.name)}
+                aria-label={
                   favorites.includes(activeModuleObj.name)
-                    ? "currentColor"
-                    : "none"
+                    ? `Unstar ${activeModuleObj.name}`
+                    : `Star ${activeModuleObj.name}`
                 }
-                aria-hidden
-              />
-              <span>
-                {favorites.includes(activeModuleObj.name)
-                  ? "Starred"
-                  : "Star module"}
-              </span>
-            </button>
+              >
+                <Star
+                  size={15}
+                  fill={
+                    favorites.includes(activeModuleObj.name)
+                      ? "currentColor"
+                      : "none"
+                  }
+                  aria-hidden
+                />
+                <span>
+                  {favorites.includes(activeModuleObj.name)
+                    ? "Starred"
+                    : "Star"}
+                </span>
+              </button>
+            </div>
           </div>
 
           <div className="ex-drill-folder-banner">
@@ -333,10 +372,11 @@ export function ModuleLibrary({
             </div>
           </div>
 
+          {/* Uniform Borderless Lively Gradient Discipline Cards */}
           <div className="ex-card-grid">
             <button
               type="button"
-              className="ex-study-card is-featured"
+              className="ex-study-card is-all-disciplines"
               onClick={() =>
                 openDisciplineSetup(
                   activeModuleObj.name,
@@ -347,29 +387,34 @@ export function ModuleLibrary({
               }
             >
               <div className="ex-card-top">
-                <span className="ex-card-icon is-accent" aria-hidden>
-                  <Layers size={20} />
+                <span className="ex-card-icon" aria-hidden>
+                  <Layers size={19} />
                 </span>
-                <ArrowRight size={17} className="ex-card-arrow" aria-hidden />
+                <span className="ex-card-arrow-circle" aria-hidden>
+                  <ArrowRight size={15} />
+                </span>
               </div>
               <h3>All Disciplines</h3>
-              <p className="ex-card-meta">
-                <span className="tabular">
-                  {activeModuleObj.total}{" "}
-                  {activeModuleObj.total === 1 ? "question" : "questions"}
-                </span>
-                <span aria-hidden>·</span>
-                <span>Combined module pool</span>
+              <p className="ex-card-meta tabular">
+                {activeModuleObj.total}{" "}
+                {activeModuleObj.total === 1 ? "question" : "questions"}
               </p>
             </button>
 
-            {activeModuleObj.disciplines.map((disc) => {
-              const barColor = accentFor(disc.name);
+            {activeModuleObj.disciplines.map((disc, idx) => {
+              const grad = gradientForDiscipline(disc.name, idx);
               return (
                 <button
                   key={disc.id}
                   type="button"
                   className="ex-study-card"
+                  style={
+                    {
+                      "--disc-from": grad.from,
+                      "--disc-mid": grad.mid,
+                      "--disc-to": grad.to,
+                    } as React.CSSProperties
+                  }
                   onClick={() =>
                     openDisciplineSetup(
                       activeModuleObj.name,
@@ -379,37 +424,19 @@ export function ModuleLibrary({
                     )
                   }
                 >
-                  <span
-                    className="ex-card-strip"
-                    style={{ background: barColor }}
-                    aria-hidden
-                  />
                   <div className="ex-card-top">
-                    <span
-                      className="ex-card-icon"
-                      style={{ color: barColor }}
-                      aria-hidden
-                    >
-                      <GraduationCap size={20} />
+                    <span className="ex-card-icon" aria-hidden>
+                      <GraduationCap size={19} />
                     </span>
-                    <ArrowRight
-                      size={17}
-                      className="ex-card-arrow"
-                      aria-hidden
-                    />
+                    <span className="ex-card-arrow-circle" aria-hidden>
+                      <ArrowRight size={15} />
+                    </span>
                   </div>
                   <h3>{disc.name}</h3>
-                  <p className="ex-card-meta">
-                    <span className="tabular">
-                      {disc.available}{" "}
-                      {disc.available === 1 ? "question" : "questions"}
-                    </span>
-                    {disc.available === 0 && (
-                      <>
-                        <span aria-hidden>·</span>
-                        <span>No published MCQs yet</span>
-                      </>
-                    )}
+                  <p className="ex-card-meta tabular">
+                    {disc.available}{" "}
+                    {disc.available === 1 ? "question" : "questions"}
+                    {disc.available === 0 ? " · Empty" : ""}
                   </p>
                 </button>
               );
@@ -418,63 +445,75 @@ export function ModuleLibrary({
         </div>
       ) : (
         <>
-          {/* Clean Study Modules Header + Theme-Matched Filter Menu */}
+          {/* Study Modules Header + Review Mode Pill Beside Starred-First Filter */}
           <div className="ex-modules-row-head">
             <h2 className="ex-section-title">Study Modules</h2>
 
-            <div className="ex-filter-wrap" ref={filterMenuRef}>
+            <div className="ex-modules-row-actions">
               <button
                 type="button"
-                className={`ex-filter-trigger${filterMenuOpen ? " is-open" : ""}`}
-                onClick={() => setFilterMenuOpen((v) => !v)}
-                aria-haspopup="menu"
-                aria-expanded={filterMenuOpen}
+                className={`ex-review-pill-btn${reviewModeOn ? " is-active" : ""}`}
+                onClick={onToggleReviewMode}
+                aria-pressed={reviewModeOn}
               >
-                <SlidersHorizontal size={15} aria-hidden />
-                <span>{activeSortOption.label}</span>
-                <ChevronDown
-                  size={15}
-                  className={filterMenuOpen ? "is-rotated" : ""}
-                  aria-hidden
-                />
+                <Eye size={13} aria-hidden />
+                <span>{reviewModeOn ? "Review On" : "Review Mode"}</span>
               </button>
 
-              {filterMenuOpen && (
-                <div
-                  className="ex-filter-popover"
-                  role="menu"
-                  aria-label="Filter and sort modules"
+              <div className="ex-filter-wrap" ref={filterMenuRef}>
+                <button
+                  type="button"
+                  className={`ex-filter-trigger${filterMenuOpen ? " is-open" : ""}`}
+                  onClick={() => setFilterMenuOpen((v) => !v)}
+                  aria-haspopup="menu"
+                  aria-expanded={filterMenuOpen}
                 >
-                  {SORT_OPTIONS.map((opt) => {
-                    const selected = sort === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={selected}
-                        className={`ex-filter-option${selected ? " is-selected" : ""}`}
-                        onClick={() => {
-                          setSort(opt.value);
-                          setFilterMenuOpen(false);
-                        }}
-                      >
-                        <span className="ex-filter-option-copy">
-                          <b>{opt.label}</b>
-                          <small>{opt.desc}</small>
-                        </span>
-                        {selected && (
-                          <span className="ex-filter-check" aria-hidden>
-                            <Check size={14} strokeWidth={2.75} />
+                  <SlidersHorizontal size={14} aria-hidden />
+                  <span>{activeSortOption.label}</span>
+                  <ChevronDown
+                    size={14}
+                    className={filterMenuOpen ? "is-rotated" : ""}
+                    aria-hidden
+                  />
+                </button>
+
+                {filterMenuOpen && (
+                  <div
+                    className="ex-filter-popover"
+                    role="menu"
+                    aria-label="Filter and sort modules"
+                  >
+                    {SORT_OPTIONS.map((opt) => {
+                      const selected = sort === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={selected}
+                          className={`ex-filter-option${selected ? " is-selected" : ""}`}
+                          onClick={() => {
+                            setSort(opt.value);
+                            setFilterMenuOpen(false);
+                          }}
+                        >
+                          <span className="ex-filter-option-copy">
+                            <b>{opt.label}</b>
+                            <small>{opt.desc}</small>
                           </span>
-                        )}
-                      </button>
-                    );
-                  })}
+                          {selected && (
+                            <span className="ex-filter-check" aria-hidden>
+                              <Check size={14} strokeWidth={2.75} />
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>
             </div>
+          </div>
 
           {filteredModules.length ? (
             <div className="ex-folder-grid">
@@ -491,7 +530,7 @@ export function ModuleLibrary({
                       } as React.CSSProperties
                     }
                   >
-                    {/* Continuous Seamless SVG Back Folder Shell (Zero Gap Between Tab and Body) */}
+                    {/* Continuous Seamless SVG Back Folder Shell */}
                     <svg
                       className="ex-folder-svg"
                       viewBox="0 0 320 206"
@@ -610,7 +649,7 @@ export function ModuleLibrary({
         </>
       )}
 
-      {/* Simplified Session Setup Modal (No Topic, No Question Pool, Presets up to 150) */}
+      {/* Redesigned Session Setup Preview Modal */}
       {selection && (
         <SessionSetupModal
           selection={selection}
@@ -645,6 +684,7 @@ function SessionSetupModal({
     "quantity",
   );
   const [count, setCount] = useState<number>(Math.min(10, maxSelectable));
+  const [lockOrder, setLockOrder] = useState<boolean>(false);
   const [rangeStart, setRangeStart] = useState<string>("1");
   const [rangeEnd, setRangeEnd] = useState<string>(
     String(Math.min(20, maxSelectable)),
@@ -691,17 +731,18 @@ function SessionSetupModal({
       }}
     >
       <div className="ex-modal ex-setup-modal">
-        <div className="ex-modal-head">
-          <div>
-            <p className="ex-modal-kicker">
-              {selection.module} ·{" "}
-              <span className="tabular">{selection.available} available</span>
-            </p>
+        {/* Flowing Theme Gradient Banner */}
+        <div className="ex-setup-banner">
+          <div className="ex-setup-banner-copy">
             <h2 id="exSetupTitle">{selection.disciplineLabel}</h2>
+            <p className="ex-setup-banner-meta tabular">
+              {selection.module} · {selection.available}{" "}
+              {selection.available === 1 ? "question" : "questions"}
+            </p>
           </div>
           <button
             type="button"
-            className="adm-modal-close"
+            className="ex-setup-close"
             onClick={onClose}
             aria-label="Close session setup"
           >
@@ -709,265 +750,305 @@ function SessionSetupModal({
           </button>
         </div>
 
-        {selection.available === 0 ? (
-          <div className="ex-empty-inline">
-            <p>
-              This discipline has no published practice questions yet. Choose
-              another discipline or ask your course admin to publish questions
-              in the Question Bank.
-            </p>
-            <button
-              type="button"
-              className="ex-ghost-btn"
-              onClick={onClose}
-            >
-              Back to disciplines
-            </button>
-          </div>
-        ) : (
-          <form action={action} className="ex-setup-form">
-            <input type="hidden" name="mode" value={mode} />
-            <input type="hidden" name="module" value={selection.module} />
-            <input type="hidden" name="course" value={selection.courseId} />
-            <input type="hidden" name="selectionMode" value={selectionMode} />
-            <input type="hidden" name="topic" value="" />
-            <input type="hidden" name="filter" value="all" />
-
-            {/* Compact Mode Switcher (pre-selected from Header Trial/Exam or Review Mode) */}
-            <div className="ex-field-block">
-              <span className="ex-field-label">Study mode</span>
-              <div
-                className="ex-seg is-three"
-                role="radiogroup"
-                aria-label="Study mode"
-              >
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={mode === "practice"}
-                  className={`ex-seg-btn${mode === "practice" ? " is-active" : ""}`}
-                  onClick={() => onChangeMode("practice")}
-                >
-                  <CheckCircle2 size={14} aria-hidden />
-                  Trial
-                </button>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={mode === "exam"}
-                  className={`ex-seg-btn${mode === "exam" ? " is-active" : ""}`}
-                  onClick={() => onChangeMode("exam")}
-                >
-                  <Timer size={14} aria-hidden />
-                  Exam
-                </button>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={mode === "review"}
-                  className={`ex-seg-btn${mode === "review" ? " is-active" : ""}`}
-                  onClick={() => onChangeMode("review")}
-                >
-                  <Eye size={14} aria-hidden />
-                  Review
-                </button>
-              </div>
-            </div>
-
-            <div
-              className="ex-seg is-full"
-              role="tablist"
-              aria-label="Selection method"
-            >
+        <div className="ex-setup-body">
+          {selection.available === 0 ? (
+            <div className="ex-empty-inline">
+              <p>No published questions in this discipline yet.</p>
               <button
                 type="button"
-                role="tab"
-                aria-selected={selectionMode === "quantity"}
-                className={`ex-seg-btn${selectionMode === "quantity" ? " is-active" : ""}`}
-                onClick={() => setSelectionMode("quantity")}
+                className="ex-pill-cancel"
+                onClick={onClose}
               >
-                <Shuffle size={14} aria-hidden />
-                By Quantity
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={selectionMode === "range"}
-                className={`ex-seg-btn${selectionMode === "range" ? " is-active" : ""}`}
-                onClick={() => setSelectionMode("range")}
-              >
-                <Hash size={14} aria-hidden />
-                By Range
+                Close
               </button>
             </div>
+          ) : (
+            <form action={action} className="ex-setup-form">
+              <input type="hidden" name="mode" value={mode} />
+              <input type="hidden" name="module" value={selection.module} />
+              <input type="hidden" name="course" value={selection.courseId} />
+              <input
+                type="hidden"
+                name="selectionMode"
+                value={selectionMode}
+              />
+              <input
+                type="hidden"
+                name="lockOrder"
+                value={lockOrder ? "true" : "false"}
+              />
+              <input type="hidden" name="topic" value="" />
+              <input type="hidden" name="filter" value="all" />
 
-            {selectionMode === "quantity" ? (
-              <div className="ex-field-block">
-                <span className="ex-field-label">How many questions?</span>
+              {/* Mode Pill Control */}
+              <div className="ex-setup-group">
+                <span className="ex-setup-label">Mode</span>
                 <div
-                  className="ex-preset-grid"
-                  role="group"
-                  aria-label="Question count presets"
+                  className="ex-pill-seg is-three"
+                  role="radiogroup"
+                  aria-label="Study mode"
                 >
-                  {PRESET_COUNTS.map((n) => {
-                    const unavailable = n > selection.available;
-                    return (
-                      <button
-                        key={n}
-                        type="button"
-                        disabled={unavailable}
-                        aria-pressed={count === n && !unavailable}
-                        title={
-                          unavailable
-                            ? `Only ${selection.available} available`
-                            : `${n} questions`
-                        }
-                        className={`ex-preset-btn tabular${count === n && !unavailable ? " is-active" : ""}`}
-                        onClick={() => applyQuantity(n)}
-                      >
-                        {n}
-                      </button>
-                    );
-                  })}
-                  {!(PRESET_COUNTS as readonly number[]).includes(
-                    maxSelectable,
-                  ) && (
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={mode === "practice"}
+                    className={`ex-pill-seg-btn${mode === "practice" ? " is-active" : ""}`}
+                    onClick={() => onChangeMode("practice")}
+                  >
+                    <CheckCircle2 size={13} aria-hidden />
+                    <span>Trial</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={mode === "exam"}
+                    className={`ex-pill-seg-btn${mode === "exam" ? " is-active" : ""}`}
+                    onClick={() => onChangeMode("exam")}
+                  >
+                    <Timer size={13} aria-hidden />
+                    <span>Exam</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={mode === "review"}
+                    className={`ex-pill-seg-btn${mode === "review" ? " is-active" : ""}`}
+                    onClick={() => onChangeMode("review")}
+                  >
+                    <Eye size={13} aria-hidden />
+                    <span>Review</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Selection Method Pill Control */}
+              <div className="ex-setup-group">
+                <div className="ex-setup-row-head">
+                  <span className="ex-setup-label">Questions</span>
+                  <div
+                    className="ex-pill-seg is-compact"
+                    role="tablist"
+                    aria-label="Selection method"
+                  >
                     <button
                       type="button"
-                      aria-pressed={count === maxSelectable}
-                      className={`ex-preset-btn tabular${count === maxSelectable ? " is-active" : ""}`}
-                      onClick={() => applyQuantity(maxSelectable)}
+                      role="tab"
+                      aria-selected={selectionMode === "quantity"}
+                      className={`ex-pill-seg-btn${selectionMode === "quantity" ? " is-active" : ""}`}
+                      onClick={() => setSelectionMode("quantity")}
                     >
-                      All ({maxSelectable})
+                      <Shuffle size={12} aria-hidden />
+                      <span>Quantity</span>
                     </button>
-                  )}
-                </div>
-                <label className="ex-input-row">
-                  <span>Custom count (1–{maxSelectable})</span>
-                  <input
-                    type="number"
-                    name="count"
-                    aria-label="Questions"
-                    value={count}
-                    min={1}
-                    max={maxSelectable}
-                    onChange={(e) => {
-                      const n = parseInt(e.target.value, 10);
-                      if (!Number.isNaN(n)) applyQuantity(n);
-                    }}
-                  />
-                </label>
-              </div>
-            ) : (
-              <div className="ex-field-block">
-                <span className="ex-field-label">
-                  Question range (1–{selection.available}, max 150 per block)
-                </span>
-                <div className="ex-range-row">
-                  <label className="ex-input-row">
-                    <span>From Q#</span>
-                    <input
-                      type="number"
-                      name="rangeStart"
-                      min={1}
-                      max={selection.available}
-                      value={rangeStart}
-                      onChange={(e) => setRangeStart(e.target.value)}
-                    />
-                  </label>
-                  <label className="ex-input-row">
-                    <span>To Q#</span>
-                    <input
-                      type="number"
-                      name="rangeEnd"
-                      min={1}
-                      max={selection.available}
-                      value={rangeEnd}
-                      onChange={(e) => setRangeEnd(e.target.value)}
-                    />
-                  </label>
-                </div>
-                <input
-                  type="hidden"
-                  name="count"
-                  value={Math.max(1, rangeCount)}
-                />
-                <p className="ex-helper-note">
-                  {rangeValid
-                    ? `Covers Q${parsedStart}–Q${parsedEnd} (${rangeCount} ${rangeCount === 1 ? "question" : "questions"} in sequential order).`
-                    : `Enter a valid start and end between 1 and ${selection.available}.`}
-                </p>
-              </div>
-            )}
-
-            {mode === "exam" ? (
-              <div className="ex-field-block">
-                <div className="ex-field-head">
-                  <span className="ex-field-label">
-                    <Clock size={14} aria-hidden /> Exam timer (minutes)
-                  </span>
-                  <div className="ex-mini-presets">
-                    {[15, 30, 45, 60, 90].map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        className={`ex-mini-btn tabular${minutes === m ? " is-active" : ""}`}
-                        onClick={() => setMinutes(m)}
-                      >
-                        {m}m
-                      </button>
-                    ))}
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={selectionMode === "range"}
+                      className={`ex-pill-seg-btn${selectionMode === "range" ? " is-active" : ""}`}
+                      onClick={() => setSelectionMode("range")}
+                    >
+                      <Hash size={12} aria-hidden />
+                      <span>Range</span>
+                    </button>
                   </div>
                 </div>
-                <input
-                  type="number"
-                  name="minutes"
-                  aria-label="Time in minutes"
-                  min={1}
-                  max={240}
-                  value={minutes}
-                  onChange={(e) => {
-                    const n = parseInt(e.target.value, 10);
-                    if (!Number.isNaN(n))
-                      setMinutes(Math.max(1, Math.min(240, n)));
-                  }}
-                />
+
+                {selectionMode === "quantity" ? (
+                  <div className="ex-setup-panel">
+                    <div
+                      className="ex-preset-grid"
+                      role="group"
+                      aria-label="Question count presets"
+                    >
+                      {PRESET_COUNTS.map((n) => {
+                        const unavailable = n > selection.available;
+                        return (
+                          <button
+                            key={n}
+                            type="button"
+                            disabled={unavailable}
+                            aria-pressed={count === n && !unavailable}
+                            className={`ex-preset-btn tabular${count === n && !unavailable ? " is-active" : ""}`}
+                            onClick={() => applyQuantity(n)}
+                          >
+                            {n}
+                          </button>
+                        );
+                      })}
+                      {!(PRESET_COUNTS as readonly number[]).includes(
+                        maxSelectable,
+                      ) && (
+                        <button
+                          type="button"
+                          aria-pressed={count === maxSelectable}
+                          className={`ex-preset-btn tabular${count === maxSelectable ? " is-active" : ""}`}
+                          onClick={() => applyQuantity(maxSelectable)}
+                        >
+                          All ({maxSelectable})
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="ex-custom-count-row">
+                      <label htmlFor="exCustomCount">Custom</label>
+                      <input
+                        id="exCustomCount"
+                        type="number"
+                        name="count"
+                        aria-label="Questions"
+                        value={count}
+                        min={1}
+                        max={maxSelectable}
+                        onChange={(e) => {
+                          const n = parseInt(e.target.value, 10);
+                          if (!Number.isNaN(n)) applyQuantity(n);
+                        }}
+                      />
+                    </div>
+
+                    {/* Lock Question Order Toggle */}
+                    <button
+                      type="button"
+                      className={`ex-lock-row${lockOrder ? " is-locked" : ""}`}
+                      role="switch"
+                      aria-checked={lockOrder}
+                      onClick={() => setLockOrder((v) => !v)}
+                    >
+                      <span className="ex-lock-ico" aria-hidden>
+                        {lockOrder ? (
+                          <Lock size={14} />
+                        ) : (
+                          <Shuffle size={14} />
+                        )}
+                      </span>
+                      <span className="ex-lock-copy">
+                        <b>Lock question order</b>
+                        <small>{lockOrder ? "Sequential" : "Shuffled"}</small>
+                      </span>
+                      <span
+                        className={`ex-lock-switch${lockOrder ? " is-on" : ""}`}
+                        aria-hidden
+                      >
+                        <span className="ex-lock-thumb" />
+                      </span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="ex-setup-panel">
+                    <div className="ex-range-row">
+                      <label className="ex-range-field">
+                        <span>From</span>
+                        <input
+                          type="number"
+                          name="rangeStart"
+                          min={1}
+                          max={selection.available}
+                          value={rangeStart}
+                          onChange={(e) => setRangeStart(e.target.value)}
+                        />
+                      </label>
+                      <label className="ex-range-field">
+                        <span>To</span>
+                        <input
+                          type="number"
+                          name="rangeEnd"
+                          min={1}
+                          max={selection.available}
+                          value={rangeEnd}
+                          onChange={(e) => setRangeEnd(e.target.value)}
+                        />
+                      </label>
+                    </div>
+                    <input
+                      type="hidden"
+                      name="count"
+                      value={Math.max(1, rangeCount)}
+                    />
+                    <div
+                      className={`ex-range-summary tabular${rangeValid ? "" : " is-invalid"}`}
+                    >
+                      {rangeValid
+                        ? `Q${parsedStart}–Q${parsedEnd} · ${rangeCount} ${rangeCount === 1 ? "question" : "questions"}`
+                        : `Enter 1–${selection.available} (max 150)`}
+                    </div>
+                  </div>
+                )}
               </div>
-            ) : (
-              <input type="hidden" name="minutes" value={30} />
-            )}
 
-            {state.error && (
-              <p className="ex-alert" role="alert">
-                {state.error}
-              </p>
-            )}
+              {/* Exam Timer */}
+              {mode === "exam" ? (
+                <div className="ex-setup-group">
+                  <div className="ex-setup-row-head">
+                    <span className="ex-setup-label">
+                      <Clock size={13} aria-hidden /> Timer (min)
+                    </span>
+                    <div className="ex-mini-presets">
+                      {[15, 30, 45, 60, 90].map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          className={`ex-mini-btn tabular${minutes === m ? " is-active" : ""}`}
+                          onClick={() => setMinutes(m)}
+                        >
+                          {m}m
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <input
+                    type="number"
+                    name="minutes"
+                    className="ex-timer-input"
+                    aria-label="Time in minutes"
+                    min={1}
+                    max={240}
+                    value={minutes}
+                    onChange={(e) => {
+                      const n = parseInt(e.target.value, 10);
+                      if (!Number.isNaN(n))
+                        setMinutes(Math.max(1, Math.min(240, n)));
+                    }}
+                  />
+                </div>
+              ) : (
+                <input type="hidden" name="minutes" value={30} />
+              )}
 
-            <div className="ex-modal-actions">
-              <button
-                type="button"
-                className="ex-ghost-btn"
-                onClick={onClose}
-                disabled={pending}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="adm-btn-primary"
-                disabled={!canStart}
-              >
-                {pending
-                  ? "Starting…"
-                  : mode === "exam"
-                    ? `Start Exam · ${effectiveCount}Q`
-                    : mode === "review"
-                      ? `Open Review · ${effectiveCount}Q`
-                      : `Begin Trial · ${effectiveCount}Q`}
-              </button>
-            </div>
-          </form>
-        )}
+              {state.error && (
+                <p className="ex-alert" role="alert">
+                  {state.error}
+                </p>
+              )}
+
+              <div className="ex-setup-actions">
+                <button
+                  type="button"
+                  className="ex-pill-cancel"
+                  onClick={onClose}
+                  disabled={pending}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="ex-pill-start"
+                  disabled={!canStart}
+                >
+                  <span>
+                    {pending
+                      ? "Starting…"
+                      : mode === "exam"
+                        ? `Start Exam · ${effectiveCount}Q`
+                        : mode === "review"
+                          ? `Open Review · ${effectiveCount}Q`
+                          : `Begin Trial · ${effectiveCount}Q`}
+                  </span>
+                  <ArrowRight size={15} aria-hidden />
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
       </div>
     </div>
   );

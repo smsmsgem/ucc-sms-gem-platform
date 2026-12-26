@@ -400,53 +400,6 @@ export function AdminShell({
         </main>
       </div>
 
-      {/* Mobile bottom navigator matching workspace dock */}
-      <nav className="adm-mobile-dock" aria-label="Admin navigation">
-        <Link
-          href="/admin"
-          className={`adm-dock-item${isActive('/admin') ? ' is-active' : ''}`}
-          aria-current={isActive('/admin') ? 'page' : undefined}
-        >
-          <LayoutDashboard size={19} aria-hidden />
-          <small>Dashboard</small>
-        </Link>
-        <Link
-          href="/admin/question-bank"
-          className={`adm-dock-item${isActive('/admin/question-bank') ? ' is-active' : ''}`}
-          aria-current={isActive('/admin/question-bank') ? 'page' : undefined}
-        >
-          <BookOpen size={19} aria-hidden />
-          <small>Bank</small>
-        </Link>
-        <Link
-          href="/admin/users"
-          className={`adm-dock-item${isActive('/admin/users') ? ' is-active' : ''}`}
-          aria-current={isActive('/admin/users') ? 'page' : undefined}
-        >
-          <Users size={19} aria-hidden />
-          <small>Users</small>
-        </Link>
-        <Link
-          href="/admin/roles"
-          className={`adm-dock-item${isActive('/admin/roles') ? ' is-active' : ''}`}
-          aria-current={isActive('/admin/roles') ? 'page' : undefined}
-        >
-          <ShieldCheck size={19} aria-hidden />
-          <small>Roles</small>
-        </Link>
-        <button
-          type="button"
-          className={`adm-dock-item${mobileOpen ? ' is-active' : ''}`}
-          onClick={() => setMobileOpen(prev => !prev)}
-          aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
-          aria-controls="adminSidebar"
-          aria-expanded={mobileOpen}
-        >
-          <Menu size={19} aria-hidden />
-          <small>Menu</small>
-        </button>
-      </nav>
-
       {/* Theme Picker Modal (exact match with workspace 8 themes) */}
       {themeModalOpen && (
         <div

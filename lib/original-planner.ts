@@ -180,6 +180,15 @@ export async function plannerHtml(account: { namespace: string; name: string; ad
   `;
   return original
     .replace(workerRegistration, '')
+    .replace('<dialog class="daily-modal" id="onboarding"><div id="onboardingContent"></div></dialog>', '')
+    .replace(
+      'function onboardingPage(){',
+      'function onboardingPage(){db.settings.onboardingComplete=true;save();return;}function _legacyOnboardingDisabled(){',
+    )
+    .replace(
+      'setTimeout(()=>{if(!db.settings.onboardingComplete)onboardingPage();else if(!window.__briefingShownThisLaunch){window.__briefingShownThisLaunch=true;dailyBriefing();}},450);',
+      'db.settings.onboardingComplete=true;setTimeout(()=>{if(!window.__briefingShownThisLaunch&&db.settings.lastDailyBriefing!==today){window.__briefingShownThisLaunch=true;dailyBriefing();}},450);',
+    )
     .replace('</body></html>\\n<style>', '</body></html><style>')
     .replace("pageTitle('Your academic command centre','Your personal learning, classes, deadlines and PBL responsibilities — connected.')", "pageTitle('Home','')")
     .replaceAll('<script>', `<script nonce="${nonce}">`)

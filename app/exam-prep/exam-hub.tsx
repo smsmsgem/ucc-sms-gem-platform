@@ -168,7 +168,12 @@ export function ExamHub({
         className={`ex-hdr-mode-btn${!reviewModeOn && headerMode === "practice" ? " is-active" : ""}`}
         onClick={() => handleSelectHeaderMode("practice")}
       >
-        <CheckCircle2 size={14} className="ex-mode-ico" aria-hidden />
+        <CheckCircle2
+          size={11}
+          strokeWidth={2.3}
+          className="ex-mode-ico"
+          aria-hidden
+        />
         <span>Trial</span>
       </button>
       <button
@@ -177,7 +182,12 @@ export function ExamHub({
         className={`ex-hdr-mode-btn${!reviewModeOn && headerMode === "exam" ? " is-active" : ""}`}
         onClick={() => handleSelectHeaderMode("exam")}
       >
-        <Timer size={14} className="ex-mode-ico" aria-hidden />
+        <Timer
+          size={11}
+          strokeWidth={2.3}
+          className="ex-mode-ico"
+          aria-hidden
+        />
         <span>Exam</span>
       </button>
     </div>
@@ -202,93 +212,74 @@ export function ExamHub({
             search={search}
             onClearSearch={() => setSearch("")}
             activeMode={effectiveMode}
+            reviewModeOn={reviewModeOn}
+            onToggleReviewMode={() => setReviewModeOn((v) => !v)}
             activeModule={activeModule}
             onSelectModule={setActiveModule}
           />
         ) : (
           <>
-            {/* Top Band: 4 Compact Square Statistics Cards + Dedicated Review Mode Card */}
-            <div className="ex-top-band">
-              <section
-                className="ex-kpi-grid"
-                aria-label="Your study statistics"
-              >
-                <div className="ex-kpi-card">
-                  <span className="ex-kpi-icon is-accent" aria-hidden>
-                    <CheckCircle2 size={15} />
-                  </span>
+            {/* 4 Full-Width Equal-Size Compact Statistics Cards (4-col desktop, 2x2 mobile) */}
+            <section
+              className="ex-kpi-grid"
+              aria-label="Your study statistics"
+            >
+              <div className="ex-kpi-card">
+                <span className="ex-kpi-icon is-accent" aria-hidden>
+                  <CheckCircle2 size={16} />
+                </span>
+                <div className="ex-kpi-body">
                   <strong className="ex-kpi-value tabular">
                     {stats.questionsAnswered}
                   </strong>
                   <span className="ex-kpi-label">Answered</span>
                 </div>
+              </div>
 
-                <div className="ex-kpi-card">
-                  <span className="ex-kpi-icon is-ok" aria-hidden>
-                    <Target size={15} />
-                  </span>
+              <div className="ex-kpi-card">
+                <span className="ex-kpi-icon is-ok" aria-hidden>
+                  <Target size={16} />
+                </span>
+                <div className="ex-kpi-body">
                   <strong className="ex-kpi-value tabular">
                     {stats.accuracy !== null ? `${stats.accuracy}%` : "0%"}
                   </strong>
                   <span className="ex-kpi-label">Accuracy</span>
                 </div>
+              </div>
 
-                <div className="ex-kpi-card">
-                  <span className="ex-kpi-icon is-streak" aria-hidden>
-                    <Flame size={15} />
-                  </span>
+              <div className="ex-kpi-card">
+                <span className="ex-kpi-icon is-streak" aria-hidden>
+                  <Flame size={16} />
+                </span>
+                <div className="ex-kpi-body">
                   <strong className="ex-kpi-value tabular">
-                    {stats.studyStreak}{" "}
-                    <small>d</small>
+                    {stats.studyStreak} <small>d</small>
                   </strong>
                   <span className="ex-kpi-label">Streak</span>
                 </div>
+              </div>
 
-                <button
-                  type="button"
-                  className="ex-kpi-card is-interactive"
-                  onClick={() => setBookmarkModalOpen(true)}
-                  aria-haspopup="dialog"
-                >
-                  <span className="ex-kpi-icon is-bookmark" aria-hidden>
-                    <Bookmark size={15} />
-                  </span>
+              <button
+                type="button"
+                className="ex-kpi-card is-interactive"
+                onClick={() => setBookmarkModalOpen(true)}
+                aria-haspopup="dialog"
+              >
+                <span className="ex-kpi-icon is-bookmark" aria-hidden>
+                  <Bookmark size={16} />
+                </span>
+                <div className="ex-kpi-body">
                   <strong className="ex-kpi-value tabular">
                     {bookmarkedList.length}
                   </strong>
                   <span className="ex-kpi-label ex-kpi-action-hint">
-                    Saved
-                    <ChevronRight size={11} aria-hidden />
+                    Bookmarked
+                    <ChevronRight size={12} aria-hidden />
                   </span>
-                </button>
-              </section>
-
-              {/* Dedicated Review Mode Card */}
-              <button
-                type="button"
-                className={`ex-review-card${reviewModeOn ? " is-active" : ""}`}
-                aria-pressed={reviewModeOn}
-                onClick={() => setReviewModeOn((v) => !v)}
-              >
-                <span className="ex-review-card-ico" aria-hidden>
-                  <Eye size={18} />
-                </span>
-                <span className="ex-review-card-copy">
-                  <strong>Review Mode</strong>
-                  <span>
-                    {reviewModeOn
-                      ? "Active · answers & explanations open"
-                      : "Read with answers & explanations shown"}
-                  </span>
-                </span>
-                <span
-                  className={`ex-review-switch${reviewModeOn ? " is-on" : ""}`}
-                  aria-hidden
-                >
-                  <span className="ex-review-switch-thumb" />
-                </span>
+                </div>
               </button>
-            </div>
+            </section>
 
             {/* Word-of-the-Day-Matched Gradient Continue Where You Left Off Card */}
             {activeSession && (
@@ -342,6 +333,8 @@ export function ExamHub({
               search={search}
               onClearSearch={() => setSearch("")}
               activeMode={effectiveMode}
+              reviewModeOn={reviewModeOn}
+              onToggleReviewMode={() => setReviewModeOn((v) => !v)}
               activeModule={activeModule}
               onSelectModule={setActiveModule}
             />
@@ -353,11 +346,6 @@ export function ExamHub({
             >
               <div className="ex-sessions-head">
                 <h2 className="ex-section-title">Review Sessions</h2>
-                <p className="ex-sessions-sub">
-                  {pastScores.length
-                    ? "Open any completed session to review answers and explanations."
-                    : "Completed sessions ready to review will appear here."}
-                </p>
               </div>
 
               {pastScores.length > 0 ? (
