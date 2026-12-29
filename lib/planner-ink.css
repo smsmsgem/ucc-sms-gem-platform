@@ -21,3 +21,7 @@
 @media(max-width:600px){.ink-button{min-height:42px;padding:8px;font-size:.74rem}.ink-editor{padding:7px}.ink-tools{gap:6px}.ink-scroll{max-height:65vh}}
 
 .ink-conversion{margin-top:10px;display:grid;gap:8px;padding:12px;border:1px solid var(--app-line,#dbe3ef);border-radius:8px;background:var(--app-surface,#fff)}.ink-conversion[hidden]{display:none}.ink-converted-text{min-height:180px;width:100%;font:15px/1.5 system-ui,sans-serif;padding:10px}
+
+.ink-cloud-library{padding:12px;margin-bottom:12px;border:1px solid var(--app-line,#dbe3ef);background:var(--app-surface,#fff);border-radius:10px;max-height:320px;overflow:auto}.ink-cloud-row{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--app-line,#dbe3ef);padding:8px 0}.ink-cloud-status{display:block;font-size:.75rem;color:var(--app-muted,#607085);margin-top:6px}
+
+.ink-format{display:inline-flex;flex-wrap:wrap;gap:5px}.ink-format select{width:auto;min-width:72px;font-size:.75rem;padding:5px;border:1px solid var(--app-line,#dbe3ef);border-radius:7px;background:var(--app-surface,#fff);color:var(--app-text,#203047)}

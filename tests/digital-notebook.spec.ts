@@ -57,3 +57,39 @@ test('unconfigured recognition never sends an OCR request', async ({ page }) => 
   expect(status.status()).toBe(200);
   expect(await status.json()).toEqual({ enabled:false });
 });
+
+test('cloud notebook snapshots are private and use compare-and-set revision control', async ({ page, browser }) => {
+  const origin = 'http://localhost:3100';
+  const api = '/api/notebook/sync';
+  expect((await page.request.get(api)).status()).toBe(401);
+  await page.goto('/login');
+  await page.getByLabel('Index number').fill('DEMO-OTHER');
+  await page.getByLabel('Password').fill('Fictional classroom only!');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/planner$/);
+  const key = JSON.stringify(['lecture','test-cloud-lecture']);
+  const upload = 'c68c5734-364a-4e68-8c18-93b8f170c110';
+  const bytes = Buffer.from('fictional private notebook');
+  const parameters = new URLSearchParams({key,upload,part:'0'});
+  expect((await page.request.put(api+'?'+parameters,{headers:{Origin:origin,'Content-Type':'application/octet-stream'},data:bytes})).status()).toBe(200);
+  const manifest = {key,upload,count:1,bytes:bytes.length,expectedRevision:0,title:'Fictional cloud note',kind:'lecture'};
+  const commit = await page.request.post(api,{headers:{Origin:origin},data:manifest});
+  expect(commit.status()).toBe(200);
+  expect(await commit.json()).toEqual({revision:1});
+  const conflict=await page.request.post(api,{headers:{Origin:origin},data:manifest});
+  expect(conflict.status()).toBe(409);
+  const p = new URLSearchParams({key,revision:'1',part:'0'});
+  const payload = await page.request.get(api+'?'+p);
+  expect(await payload.body()).toEqual(bytes);
+  const other = await browser.newPage({baseURL:origin});
+  try {
+    await other.goto('/login');
+    await other.getByLabel('Index number').fill('DEMO-PBL');
+    await other.getByLabel('Password').fill('Fictional classroom only!');
+    await other.getByRole('button',{name:'Sign in'}).click();
+    await expect(other).toHaveURL(/\/planner$/);
+    const list=await other.request.get(api);
+    expect((await list.json()).documents).toEqual([]);
+    expect((await other.request.get(api+'?'+p)).status()).toBe(409);
+  } finally { await other.close(); }
+});
