@@ -19,3 +19,5 @@
 .ink-page-text{display:block;width:100%;min-height:90px;padding:14px;color:#22314a!important;background:#fffefa!important;border:0!important;border-top:1px solid #dbe4f0!important;font:16px/1.5 system-ui,sans-serif;resize:vertical}
 .ink-editor [hidden],.rich-editor[hidden],.rich-toolbar[hidden],textarea[data-minute-field][hidden],textarea[data-save][hidden]{display:none!important}
 @media(max-width:600px){.ink-button{min-height:42px;padding:8px;font-size:.74rem}.ink-editor{padding:7px}.ink-tools{gap:6px}.ink-scroll{max-height:65vh}}
+
+.ink-conversion{margin-top:10px;display:grid;gap:8px;padding:12px;border:1px solid var(--app-line,#dbe3ef);border-radius:8px;background:var(--app-surface,#fff)}.ink-conversion[hidden]{display:none}.ink-converted-text{min-height:180px;width:100%;font:15px/1.5 system-ui,sans-serif;padding:10px}

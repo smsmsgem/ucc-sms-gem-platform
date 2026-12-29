@@ -7,8 +7,13 @@ Current branch only; no production changes or database migration.
 - Existing typed fields are retained, optionally shown alongside paper; native date/time and member/metadata controls are unchanged.
 - Account-namespaced IndexedDB stores vector strokes and page text independently of legacy typed values. A stable lecture draft UUID is reused by the existing note record when saved. No data is uploaded.
 - Pen, pencil, highlighter, stroke eraser, area selection and movement, bounded undo/redo, colour, width, page navigation, paper presets and explicit pan/zoom. Stylus pressure is used when the browser supplies it. Mouse works for testing; finger drawing is opt-in.
-- Per-field/per-lecture browser print-to-PDF includes editable paper rendered as images, and visible text. This is not yet full meeting PDF export or imported PDF annotation.
+- Per-field/per-lecture browser print-to-PDF includes editable paper rendered as images, and visible text. This is not yet full structured minutes PDF export.
 - Local save failures are visible. The currently loaded page supports offline writing; authenticated HTML is never cached. Full offline reopening and cross-device sync are not implemented in this slice.
+
+## Stage 3–4 preview additions
+- Server-only Google Cloud Vision adapter and editable recognition review/history; conversion is explicitly disabled by default, requires configured API credentials plus user consent per request, and limits daily per-account and monthly app attempts. No paid calls or provider accuracy claims were made. Only selected ink is rasterized; backgrounds and typed notes are not uploaded. Clinical/patient-identifying content must not be submitted.
+- Class Notebook imports PDF (up to 40 pages per file, 20 MB), PNG, JPEG or WebP as individually annotatable local pages, retains the original private file, offers download, and includes annotations in printable pages. The print edition rasterizes the PDF pages, rather than editing the source PDF. All assets remain local.
+- Typed page notes coexist with ink. Full freely positioned rich-text/diagram elements and typography controls are still pending.
 
 ## Release gates (remaining)
 1. Physical iPad Apple Pencil and active Android stylus tests: smoothness, palm handling, pressure, zoom/scroll and interruption. Browser automation is not a substitute.

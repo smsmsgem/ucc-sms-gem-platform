@@ -15,7 +15,9 @@ test('inline notebook ink saves independently of typing and survives re-opening'
   await page.getByRole('button', { name: 'Handwriting', exact: true }).click();
   const canvas = page.locator('.ink-canvas');
   await expect(canvas).toBeVisible();
-  const box = await canvas.boundingBox();
+  const scroll = page.locator('.ink-scroll');
+  await scroll.scrollIntoViewIfNeeded();
+  const box = await scroll.boundingBox();
   if (!box) throw new Error('Canvas has no bounds');
   await page.mouse.move(box.x + 45, box.y + 45);
   await page.mouse.down();
@@ -24,8 +26,10 @@ test('inline notebook ink saves independently of typing and survives re-opening'
   await expect(page.locator('.ink-status')).toHaveText('Saved on this device');
   await page.getByRole('button', { name: '+ Page', exact: true }).click();
   await expect(page.locator('.ink-count')).toHaveText('Page 2 of 2');
+  await page.context().setOffline(true);
   await page.getByRole('textbox', { name: 'Typed text on this page' }).fill('Second paper page');
   await expect(page.locator('.ink-status')).toHaveText('Saved on this device');
+  await page.context().setOffline(false);
   await page.getByRole('button', { name: 'Typing', exact: true }).click();
   await expect(page.locator('.rich-editor[data-save="classnote_draft"]')).toHaveText('Typed notes retained');
   await page.locator('#noteSaveButton').click();
@@ -39,4 +43,17 @@ test('inline notebook ink saves independently of typing and survives re-opening'
   await expect(page.getByRole('textbox', { name: 'Typed text on this page' })).toHaveValue('Second paper page');
   await page.getByRole('button', { name: 'Typing', exact: true }).click();
   await expect(page.locator('.rich-editor[data-save="classnote_draft"]')).toHaveText('Typed notes retained');
+});
+
+test('unconfigured recognition never sends an OCR request', async ({ page }) => {
+  const anonymous = await page.request.get('/api/notebook/recognize');
+  expect(anonymous.status()).toBe(401);
+  await page.goto('/login');
+  await page.getByLabel('Index number').fill('DEMO-OTHER');
+  await page.getByLabel('Password').fill('Fictional classroom only!');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/planner$/);
+  const status = await page.request.get('/api/notebook/recognize');
+  expect(status.status()).toBe(200);
+  expect(await status.json()).toEqual({ enabled:false });
 });
