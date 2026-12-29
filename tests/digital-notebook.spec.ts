@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 test('inline notebook ink saves independently of typing and survives re-opening', async ({ page }) => {
   await page.goto('/login');
@@ -38,6 +39,13 @@ test('inline notebook ink saves independently of typing and survives re-opening'
   await page.getByRole('textbox', { name: 'Typed text on this page' }).fill('Second paper page');
   await expect(page.locator('.ink-status')).toHaveText('Saved on this device');
   await page.context().setOffline(false);
+  const downloaded = page.waitForEvent('download');
+  await page.getByRole('button',{name:'Download PDF',exact:true}).click();
+  const pdf=await downloaded;
+  const bytes=await readFile(await pdf.path());
+  expect(bytes.subarray(0,8).toString()).toBe('%PDF-1.4');
+  expect(bytes.toString('latin1')).toContain('/Count 4');
+  expect(bytes.toString('latin1')).toContain('%%EOF');
   await page.getByRole('button', { name: 'Typing', exact: true }).click();
   await expect(page.locator('.rich-editor[data-save="classnote_draft"]')).toHaveText('Typed notes retained');
   await page.locator('#noteSaveButton').click();
@@ -165,4 +173,41 @@ test('PBL and secretary handwriting remains inside original sections', async ({ 
   await expect(editor.locator('.ink-status')).toHaveText('Saved on this device');
   await page.getByRole('button',{name:'Typing',exact:true}).click();
   await expect(minutes).toHaveValue('Typed meeting discussion');
+});
+
+test('recover synced minutes sections together without overwriting an existing record', async ({page})=>{
+  await page.goto('/login');
+  await page.getByLabel('Index number').fill('DEMO-OTHER');
+  await page.getByLabel('Password').fill('Fictional classroom only!');
+  await page.getByRole('button',{name:'Sign in'}).click();
+  await expect(page).toHaveURL(/\/planner$/);
+  const origin='http://localhost:3100',api='/api/notebook/sync';
+  const id=crypto.randomUUID();
+  for(const [field,value] of [['brainstorm','Fictional brainstorming'],['closing','Fictional closing']]){
+    const key=JSON.stringify(['minutes',id,field]),upload=crypto.randomUUID();
+    const data=Buffer.concat([Buffer.from([0]),Buffer.from(JSON.stringify({version:1,doc:{key,pages:[{id:crypto.randomUUID(),paper:'lined',strokes:[],text:value,objects:[]}],updated:Date.now(),meta:{title:'Fictional grouped minutes',record:{[field]:value}}}}))]);
+    const params=new URLSearchParams({key,upload,part:'0'});
+    expect((await page.request.put(api+'?'+params,{headers:{Origin:origin,'Content-Type':'application/octet-stream'},data})).status()).toBe(200);
+    expect((await page.request.post(api,{headers:{Origin:origin},data:{key,upload,count:1,bytes:data.length,expectedRevision:0,title:'Fictional grouped minutes',kind:'minutes'}})).status()).toBe(200);
+  }
+  await expect(page.locator('#sidebar')).toBeVisible();
+  if(await page.locator('#onboardSkip').isVisible()) await page.locator('#onboardSkip').click();
+  if(await page.locator('#closeDaily').isVisible()) await page.locator('#closeDaily').click();
+  await page.evaluate("page='secretary';render()");
+  await page.getByRole('button',{name:'Cloud notebooks',exact:true}).click();
+  const group=page.locator('.ink-cloud-row').filter({hasText:'Fictional grouped minutes'});
+  await expect(group).toContainText('2 synced sections');
+  page.once('dialog',d=>d.accept());
+  await group.getByRole('button',{name:'Recover notebook'}).click();
+  await expect(page.locator('textarea[data-minute-field="brainstorm"]')).toHaveValue('Fictional brainstorming');
+  await expect(page.locator('textarea[data-minute-field="closing"]')).toHaveValue('Fictional closing');
+  await page.getByRole('button',{name:'Cloud notebooks',exact:true}).click();
+  await expect(group).toBeVisible();
+  page.once('dialog',d=>d.accept());
+  await group.getByRole('button',{name:'Recover notebook'}).click();
+  await expect(page.getByRole('heading',{name:'Fictional grouped minutes (cloud copy)'})).toBeVisible();
+  await page.getByRole('button',{name:'Handwriting',exact:true}).click();
+  const area=page.locator('textarea[data-minute-field="closing"]').locator('xpath=following-sibling::*[1]');
+  await area.getByRole('button',{name:'Write in this section'}).click();
+  await expect(area.getByRole('textbox',{name:'Typed text on this page'})).toHaveValue('Fictional closing');
 });

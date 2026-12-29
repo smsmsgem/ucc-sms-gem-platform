@@ -7,7 +7,7 @@ Current branch only; no production changes or database migration.
 - Existing typed fields are retained, optionally shown alongside paper; native date/time and member/metadata controls are unchanged.
 - Account-namespaced IndexedDB stores vector strokes and page text independently of legacy typed values. A stable lecture draft UUID is reused by the existing note record when saved. No data is uploaded.
 - Pen, pencil, highlighter, stroke eraser, area selection and movement, bounded undo/redo, colour, width, page navigation, paper presets and explicit pan/zoom. Stylus pressure is used when the browser supplies it. Mouse works for testing; finger drawing is opt-in.
-- Per-field/per-lecture browser print-to-PDF includes editable paper rendered as images, and visible text. A separate Print meeting with ink action preserves existing minutes export controls and assembles all current minutes fields in order for browser PDF printing.
+- Per-field/per-lecture direct raster PDF download (up to 20 paper pages/30 total export pages) or browser print-to-PDF includes editable paper rendered as images, and visible text. A separate Print meeting with ink action preserves existing minutes export controls and assembles all current minutes fields in order for browser PDF printing.
 - Local save failures are visible. The currently loaded page supports offline writing; authenticated HTML is never cached. Fully offline reopening of authenticated HTML is not implemented; never cache private planner HTML.
 
 ## Stage 3–4 preview additions
@@ -17,7 +17,7 @@ Current branch only; no production changes or database migration.
 
 ## Stage 5 cloud sync preview
 - Opt-in per notebook or journal field; server derives owner identity from the approved session. Chunked private snapshots store ink, typed content, conversion history and original attachments. Revision checks reject conflicting writes and recovery creates a separate local copy if one exists. Max snapshot 40 MB compressed, 250 MB cloud quota per account; no production connection or storage plan has been activated.
-- Local edits are persisted before sync; reconnect retries queued changes. Legacy records are not silently uploaded. Recovery of a single minutes or PBL field includes record metadata but is not yet an atomic whole-meeting multi-field restore. Existing account backup/migration is a separate workflow.
+- Local edits are persisted before sync; reconnect retries queued changes. Legacy records are not silently uploaded. Recovery groups available snapshots by record UUID, downloads and validates every synced section, and writes their ink in one IndexedDB transaction using insert-only keys; an existing local record is recovered as a separate copy. Only previously synced fields can be recovered. The existing legacy record metadata is saved separately in localStorage, so a storage quota or browser interruption between these stores remains a possible recovery failure. Existing account backup/migration is a separate workflow.
 - The migration 011 is additive and the route is disabled by default. Test environment alone enables it. Grant scoped runtime access and apply only to an approved isolated preview database before enabling there. Never apply to production before testing and owner approval.
 
 ## Release gates (remaining)
