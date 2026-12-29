@@ -41,17 +41,17 @@ test('inline notebook ink saves independently of typing and survives re-opening'
   await expect(review).toHaveValue('Cardac cycle');
   await review.fill('Cardiac cycle');
   await page.getByRole('button',{name:'Insert into paper page',exact:true}).click();
-  await expect(page.getByRole('textbox',{name:'Object text'})).toHaveValue('Cardiac cycle');
+  await expect(page.getByRole('textbox',{name:'Object text',exact:true})).toHaveValue('Cardiac cycle');
   await page.getByRole('button',{name:'Close review',exact:true}).click();
   await page.getByRole('button',{name:'Done editing',exact:true}).click();
   await page.unroute('**/api/notebook/recognize');
   await page.getByRole('button', { name: 'Text box', exact: true }).click();
-  await page.getByRole('textbox', { name: 'Object text' }).fill('Cardiac cycle: ventricular filling');
+  await page.getByRole('textbox', { name: 'Object text', exact: true }).fill('Cardiac cycle: ventricular filling');
   await page.getByLabel('Object font', { exact: true }).selectOption('Georgia');
-  await expect(page.getByRole('textbox', { name: 'Object text' })).toHaveValue('Cardiac cycle: ventricular filling');
+  await expect(page.getByRole('textbox', { name: 'Object text', exact: true })).toHaveValue('Cardiac cycle: ventricular filling');
   await page.getByRole('button', { name: 'Done editing' }).click();
   await page.getByRole('button', { name: 'Diagram box', exact: true }).click();
-  await page.getByRole('textbox', { name: 'Object text' }).fill('Left ventricle');
+  await page.getByRole('textbox', { name: 'Object text', exact: true }).fill('Left ventricle');
   await page.getByRole('button', { name: 'Done editing' }).click();
   await page.getByRole('button', { name: '+ Page', exact: true }).click();
   await expect(page.locator('.ink-count')).toHaveText('Page 2 of 2');
@@ -170,7 +170,7 @@ test('PBL and secretary handwriting remains inside original sections', async ({ 
   await page.locator('.ink-editor').first().getByRole('button',{name:'Write in this section'}).click();
   await expect(page.locator('.ink-canvas')).toBeVisible();
   await page.locator('.ink-editor').first().getByRole('button',{name:'Text box',exact:true}).click();
-  await page.getByRole('textbox',{name:'Object text'}).fill('PBL handwritten workspace text');
+  await page.getByRole('textbox',{name:'Object text',exact:true}).fill('PBL handwritten workspace text');
   await expect(page.locator('.ink-status')).toHaveText('Saved on this device');
   await page.getByRole('button',{name:'Typing',exact:true}).click();
   await expect(original).toBeVisible();
@@ -192,7 +192,7 @@ test('PBL and secretary handwriting remains inside original sections', async ({ 
   await page.mouse.up();
   await expect(editor.locator('.ink-status')).toHaveText('Saved on this device');
   await editor.getByRole('button',{name:'Text box',exact:true}).click();
-  await editor.getByRole('textbox',{name:'Object text'}).fill('Additional minutes text');
+  await editor.getByRole('textbox',{name:'Object text',exact:true}).fill('Additional minutes text');
   await expect(editor.locator('.ink-status')).toHaveText('Saved on this device');
   await page.getByRole('button',{name:'Typing',exact:true}).click();
   await expect(minutes).toHaveValue('Typed meeting discussion');
@@ -233,4 +233,33 @@ test('recover synced minutes sections together without overwriting an existing r
   const area=page.locator('textarea[data-minute-field="closing"]').locator('xpath=following-sibling::*[1]');
   await area.getByRole('button',{name:'Write in this section'}).click();
   await expect(area.getByRole('textbox',{name:'Typed text on this page'})).toHaveValue('Fictional closing');
+});
+
+test('opted-in cloud sync uploads offline edits after reconnecting',async({page})=>{
+  await page.goto('/login');
+  await page.getByLabel('Index number').fill('DEMO-OTHER');
+  await page.getByLabel('Password').fill('Fictional classroom only!');
+  await page.getByRole('button',{name:'Sign in'}).click();
+  await expect(page).toHaveURL(/\/planner$/);
+  await expect(page.locator('#sidebar')).toBeVisible();
+  if(await page.locator('#onboardSkip').isVisible()) await page.locator('#onboardSkip').click();
+  if(await page.locator('#closeDaily').isVisible()) await page.locator('#closeDaily').click();
+  await page.locator('#sidebar button[data-page="notebook"]').click();
+  const title='Fictional offline sync '+crypto.randomUUID();
+  await page.locator('#noteTitle').fill(title);
+  await page.getByRole('button',{name:'Handwriting',exact:true}).click();
+  await expect(page.locator('.ink-canvas')).toBeVisible();
+  page.once('dialog',d=>d.accept());
+  await page.getByRole('button',{name:'Enable cloud sync',exact:true}).click();
+  await expect(page.locator('.ink-cloud-status')).toHaveText('Cloud synced',{timeout:20000});
+  await page.context().setOffline(true);
+  await page.getByRole('textbox',{name:'Typed text on this page'}).fill('Fictional offline entry');
+  await expect(page.locator('.ink-status')).toHaveText('Saved on this device');
+  await page.context().setOffline(false);
+  await expect(page.locator('.ink-cloud-status')).toHaveText('Cloud synced',{timeout:20000});
+  await expect.poll(async()=>{
+    const r=await page.request.get('/api/notebook/sync');
+    const data=await r.json();
+    return data.documents.find((d:{title:string})=>d.title===title)?.revision||0;
+  },{timeout:20000}).toBeGreaterThanOrEqual(2);
 });

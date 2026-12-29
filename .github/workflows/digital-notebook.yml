@@ -1,0 +1,28 @@
+name: Digital notebook checks
+on:
+  pull_request:
+    paths:
+      - 'lib/planner-ink.*'
+      - 'lib/original-planner.ts'
+      - 'app/api/notebook/**'
+      - 'db/011_notebook_sync.sql'
+      - 'tests/digital-notebook.spec.ts'
+      - 'playwright.config.ts'
+      - '.github/workflows/digital-notebook.yml'
+permissions:
+  contents: read
+jobs:
+  notebook:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm test -- tests/digital-notebook.spec.ts
