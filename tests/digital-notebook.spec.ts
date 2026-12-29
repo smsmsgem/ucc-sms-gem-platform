@@ -25,6 +25,26 @@ test('inline notebook ink saves independently of typing and survives re-opening'
   await page.mouse.move(box.x+130, box.y+75, { steps: 12 });
   await page.mouse.up();
   await expect(page.locator('.ink-status')).toHaveText('Saved on this device');
+  // Exercise the complete correction/insertion workflow with a mocked provider response.
+  // This does not claim real handwriting recognition accuracy.
+  await page.route('**/api/notebook/recognize',async route=>{
+    if(route.request().method()==='GET')await route.fulfill({json:{enabled:true}});
+    else {
+      expect(route.request().postDataJSON().consent).toBe(true);
+      expect(route.request().postDataJSON().image.length).toBeGreaterThan(0);
+      await route.fulfill({json:{text:'Cardac cycle'}});
+    }
+  });
+  page.once('dialog',dialog=>dialog.accept());
+  await page.getByRole('button',{name:'Convert to text',exact:true}).click();
+  const review = page.getByRole('textbox',{name:'Review recognised handwriting'});
+  await expect(review).toHaveValue('Cardac cycle');
+  await review.fill('Cardiac cycle');
+  await page.getByRole('button',{name:'Insert into paper page',exact:true}).click();
+  await expect(page.getByRole('textbox',{name:'Object text'})).toHaveValue('Cardiac cycle');
+  await page.getByRole('button',{name:'Close review',exact:true}).click();
+  await page.getByRole('button',{name:'Done editing',exact:true}).click();
+  await page.unroute('**/api/notebook/recognize');
   await page.getByRole('button', { name: 'Text box', exact: true }).click();
   await page.getByRole('textbox', { name: 'Object text' }).fill('Cardiac cycle: ventricular filling');
   await page.getByLabel('Object font', { exact: true }).selectOption('Georgia');
@@ -57,7 +77,7 @@ test('inline notebook ink saves independently of typing and survives re-opening'
   await expect(page.locator('.ink-count')).toHaveText('Page 1 of 2');
   // Inspect saved vectors and mutable page objects; original typed content is stored separately.
   const stored = await page.evaluate(async () => {
-    return await new Promise<Array<{ pages: Array<{strokes: unknown[]; objects: Array<{type:string;text:string;font:string}>}> }>>((resolve,reject) => {
+    return await new Promise<Array<{ pages: Array<{strokes: unknown[]; objects: Array<{type:string;text:string;font:string}>}>; conversions?: Array<{corrected:string;originalStrokes:unknown[]}> }>>((resolve,reject) => {
       const open = indexedDB.open('digital-ink-v1');
       open.onerror = () => reject(open.error);
       open.onsuccess = () => {
@@ -69,7 +89,10 @@ test('inline notebook ink saves independently of typing and survives re-opening'
   });
   const lecture = stored.find(doc => doc.pages[0].objects?.some(o => o.text === 'Cardiac cycle: ventricular filling'));
   expect(lecture?.pages[0].strokes.length).toBeGreaterThan(0);
+  expect(lecture?.conversions?.[0].corrected).toBe('Cardiac cycle');
+  expect(lecture?.conversions?.[0].originalStrokes.length).toBeGreaterThan(0);
   expect(lecture?.pages[0].objects).toEqual(expect.arrayContaining([
+    expect.objectContaining({type:'text',text:'Cardiac cycle'}),
     expect.objectContaining({type:'text',text:'Cardiac cycle: ventricular filling',font:'Georgia'}),
     expect.objectContaining({type:'box',text:'Left ventricle'})
   ]));
