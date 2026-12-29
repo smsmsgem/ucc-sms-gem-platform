@@ -9,6 +9,8 @@ const polish = readFile(join(process.cwd(), 'lib', 'planner-polish.css'), 'utf8'
 const themeScript = readFile(join(process.cwd(), 'lib', 'planner-theme.js'), 'utf8');
 const checkinScript = readFile(join(process.cwd(), 'lib', 'planner-checkin.js'), 'utf8');
 const homeScript = readFile(join(process.cwd(), 'lib', 'planner-home.js'), 'utf8');
+const inkScript = readFile(join(process.cwd(), 'lib', 'planner-ink.js'), 'utf8');
+const inkStyle = readFile(join(process.cwd(), 'lib', 'planner-ink.css'), 'utf8');
 const homeStyle = readFile(join(process.cwd(), 'lib', 'planner-home.css'), 'utf8');
 const source = readFile(join(archiveDirectory, 'index.html'), 'utf8');
 
@@ -204,7 +206,9 @@ export async function plannerHtml(account: { namespace: string; name: string; ad
     .replaceAll("db.profile.name='Josephine Jessica Ackah'", 'db.profile.name=plannerAccountName')
     .replaceAll("db.profile.preferredName='Jess'", "db.profile.preferredName=plannerAccountName.split(' ')[0]")
     .replaceAll("db.profile.aliases=['Jess']", 'db.profile.aliases=[]')
+    .replace("if(!body.trim()||body==='<br>'){notify('Write or add something to your lecture notes first.');return;}", "if((!body.trim()||body==='<br>')&&!window.plannerInk?.hasLectureInk(id)){notify('Write or add something to your lecture notes first.');return;}")
+    .replace("else db.notebook.unshift({id:uid(),title,subject,body,date:isoToday()});put('classnote_draft','');save();render();", "else db.notebook.unshift({id:window.plannerInk?.draftId()||uid(),title,subject,body,date:isoToday()});if(!id)window.plannerInk?.retireDraft();put('classnote_draft','');save();render();")
     .replaceAll('window.pdfjsLib.getDocument({', 'window.pdfjsLib.getDocument({isEvalSupported:false,')
-    .concat(`<style>${await homeStyle}</style><script nonce="${nonce}">${await themeScript}</script><script nonce="${nonce}">${await homeScript}</script><script nonce="${nonce}">${await checkinScript}</script>`)
+    .concat(`<style>${await homeStyle}</style><script nonce="${nonce}">${await themeScript}</script><script nonce="${nonce}">${await homeScript}</script><script nonce="${nonce}">${await checkinScript}</script><style>${await inkStyle}</style><script nonce="${nonce}">${await inkScript}</script>`)
     .replace(' onerror="this.style.display=\'none\';this.parentElement.classList.add(\'cover-fallback\')"', '');
 }
