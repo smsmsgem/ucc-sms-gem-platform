@@ -24,6 +24,14 @@ test('inline notebook ink saves independently of typing and survives re-opening'
   await page.mouse.move(box.x+130, box.y+75, { steps: 12 });
   await page.mouse.up();
   await expect(page.locator('.ink-status')).toHaveText('Saved on this device');
+  await page.getByRole('button', { name: 'Text box', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Object text' }).fill('Cardiac cycle: ventricular filling');
+  await page.getByLabel('Object font', { exact: true }).selectOption('Georgia');
+  await expect(page.getByRole('textbox', { name: 'Object text' })).toHaveValue('Cardiac cycle: ventricular filling');
+  await page.getByRole('button', { name: 'Done editing' }).click();
+  await page.getByRole('button', { name: 'Diagram box', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Object text' }).fill('Left ventricle');
+  await page.getByRole('button', { name: 'Done editing' }).click();
   await page.getByRole('button', { name: '+ Page', exact: true }).click();
   await expect(page.locator('.ink-count')).toHaveText('Page 2 of 2');
   await page.context().setOffline(true);
@@ -39,6 +47,24 @@ test('inline notebook ink saves independently of typing and survives re-opening'
   await page.locator('.note-card').filter({ hasText:'Digital ink lecture' }).getByRole('button',{name:'Open / edit'}).click();
   await page.getByRole('button', { name: 'Handwriting', exact: true }).click();
   await expect(page.locator('.ink-count')).toHaveText('Page 1 of 2');
+  // Inspect saved vectors and mutable page objects; original typed content is stored separately.
+  const stored = await page.evaluate(async () => {
+    return await new Promise<Array<{ pages: Array<{strokes: unknown[]; objects: Array<{type:string;text:string;font:string}>}> }>>((resolve,reject) => {
+      const open = indexedDB.open('digital-ink-v1');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const request = open.result.transaction('documents').objectStore('documents').getAll();
+        request.onsuccess = () => { resolve(request.result); open.result.close(); };
+        request.onerror = () => reject(request.error);
+      };
+    });
+  });
+  const lecture = stored.find(doc => doc.pages[0].objects?.some(o => o.text === 'Cardiac cycle: ventricular filling'));
+  expect(lecture?.pages[0].strokes.length).toBeGreaterThan(0);
+  expect(lecture?.pages[0].objects).toEqual(expect.arrayContaining([
+    expect.objectContaining({type:'text',text:'Cardiac cycle: ventricular filling',font:'Georgia'}),
+    expect.objectContaining({type:'box',text:'Left ventricle'})
+  ]));
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Typed text on this page' })).toHaveValue('Second paper page');
   await page.getByRole('button', { name: 'Typing', exact: true }).click();
@@ -92,4 +118,51 @@ test('cloud notebook snapshots are private and use compare-and-set revision cont
     expect((await list.json()).documents).toEqual([]);
     expect((await other.request.get(api+'?'+p)).status()).toBe(409);
   } finally { await other.close(); }
+});
+
+test('PBL and secretary handwriting remains inside original sections', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('Index number').fill('DEMO-PBL');
+  await page.getByLabel('Password').fill('Fictional classroom only!');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/planner$/);
+  await expect(page.locator('#sidebar')).toBeVisible();
+  if(await page.locator('#onboardSkip').isVisible()) await page.locator('#onboardSkip').click();
+  if(await page.locator('#closeDaily').isVisible()) await page.locator('#closeDaily').click();
+  await page.evaluate("db.cases.unshift({id:crypto.randomUUID(),title:'Fictional PBL',module:'Community Medicine',month:'December',status:'In progress',description:''})");
+  await page.evaluate("caseId=db.cases[0].id;page='workspace';meeting='meeting1';stepIndex=0;render()");
+  const original = page.locator('#view .rich-editor[data-save], #view textarea[data-save]').first();
+  await expect(original).toBeVisible();
+  await original.fill('Typed PBL entry');
+  await page.getByRole('button',{name:'Handwriting',exact:true}).click();
+  await expect(original).toBeHidden();
+  await page.locator('.ink-editor').first().getByRole('button',{name:'Write in this section'}).click();
+  await expect(page.locator('.ink-canvas')).toBeVisible();
+  await page.locator('.ink-editor').first().getByRole('button',{name:'Text box',exact:true}).click();
+  await page.getByRole('textbox',{name:'Object text'}).fill('PBL handwritten workspace text');
+  await expect(page.locator('.ink-status')).toHaveText('Saved on this device');
+  await page.getByRole('button',{name:'Typing',exact:true}).click();
+  await expect(original).toBeVisible();
+  await page.evaluate("page='secretary';newMinutes()");
+  const minutes=page.locator('textarea[data-minute-field="brainstorm"]');
+  await expect(minutes).toBeVisible();
+  await minutes.fill('Typed meeting discussion');
+  await page.getByRole('button',{name:'Handwriting',exact:true}).click();
+  const editor=minutes.locator('xpath=following-sibling::*[1]');
+  await editor.getByRole('button',{name:'Write in this section'}).click();
+  await expect(editor.locator('.ink-canvas')).toBeVisible();
+  const paper=editor.locator('.ink-scroll');
+  await paper.scrollIntoViewIfNeeded();
+  const bounds=await paper.boundingBox();
+  if(!bounds) throw new Error('No minutes writing area');
+  await page.mouse.move(bounds.x+30,bounds.y+30);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x+100,bounds.y+70,{steps:8});
+  await page.mouse.up();
+  await expect(editor.locator('.ink-status')).toHaveText('Saved on this device');
+  await editor.getByRole('button',{name:'Text box',exact:true}).click();
+  await editor.getByRole('textbox',{name:'Object text'}).fill('Additional minutes text');
+  await expect(editor.locator('.ink-status')).toHaveText('Saved on this device');
+  await page.getByRole('button',{name:'Typing',exact:true}).click();
+  await expect(minutes).toHaveValue('Typed meeting discussion');
 });
