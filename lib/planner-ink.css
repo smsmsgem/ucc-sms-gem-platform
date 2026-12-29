@@ -1,0 +1,29 @@
+/* Scoped to notebook controls; does not alter existing UI outside supported fields. */
+.ink-modebar,.ink-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ink-modebar{padding:10px 0 12px;margin-bottom:10px}
+.ink-mode-label{font-size:.8rem;font-weight:700;color:var(--app-muted,#607085);margin-right:4px}
+.ink-button{font:inherit;font-size:.78rem;font-weight:650;border:1px solid var(--app-line,#d8e1eb);background:var(--app-surface,#fff);color:var(--app-text,#203047);border-radius:8px;padding:8px 11px;min-height:36px;cursor:pointer}
+.ink-button[aria-pressed=true]{background:var(--app-accent,#3159c8);border-color:var(--app-accent,#3159c8);color:var(--app-on-accent,#fff)}
+.ink-button:disabled{opacity:.45;cursor:not-allowed}
+.ink-button:focus-visible,.ink-tools input:focus-visible,.ink-tools select:focus-visible{outline:2px solid var(--app-accent,#3159c8);outline-offset:2px}
+.ink-editor{min-width:0;width:100%;margin:8px 0 14px;padding:10px;background:var(--app-soft,#edf2fc);border:1px solid var(--app-line,#dbe3ef);border-radius:12px;color:var(--app-text,#203047)}
+.ink-tools{padding:6px 0}
+.ink-tools input[type=color]{width:38px;height:36px;padding:3px;flex:none;border:1px solid var(--app-line,#dbe3ef);border-radius:8px}
+.ink-tools input[type=range]{width:95px;flex:none;padding:0;min-height:36px;accent-color:var(--app-accent,#3159c8)}
+.ink-tools select{min-width:84px;width:auto;padding:7px;border:1px solid var(--app-line,#dbe3ef);border-radius:8px;background:var(--app-surface,#fff);color:var(--app-text,#203047)}
+.ink-count,.ink-status{font-size:.75rem;color:var(--app-muted,#607085)}
+.ink-status{display:block;margin-top:6px}
+.ink-scroll{overflow:auto;max-height:min(72vh,900px);overscroll-behavior:contain;background:#d5dce3;border:1px solid var(--app-line,#dbe3ef);border-radius:8px}
+.ink-sheet{width:100%;background:#fffefa;color:#22314a;box-shadow:0 3px 12px #0002}
+.ink-canvas{display:block;width:100%;height:auto;aspect-ratio:3 / 4;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.ink-page-text{display:block;width:100%;min-height:90px;padding:14px;color:#22314a!important;background:#fffefa!important;border:0!important;border-top:1px solid #dbe4f0!important;font:16px/1.5 system-ui,sans-serif;resize:vertical}
+.ink-editor [hidden],.rich-editor[hidden],.rich-toolbar[hidden],textarea[data-minute-field][hidden],textarea[data-save][hidden]{display:none!important}
+@media(max-width:600px){.ink-button{min-height:42px;padding:8px;font-size:.74rem}.ink-editor{padding:7px}.ink-tools{gap:6px}.ink-scroll{max-height:65vh}}
+
+.ink-conversion{margin-top:10px;display:grid;gap:8px;padding:12px;border:1px solid var(--app-line,#dbe3ef);border-radius:8px;background:var(--app-surface,#fff)}.ink-conversion[hidden]{display:none}.ink-converted-text{min-height:180px;width:100%;font:15px/1.5 system-ui,sans-serif;padding:10px}
+
+.ink-cloud-library{padding:12px;margin-bottom:12px;border:1px solid var(--app-line,#dbe3ef);background:var(--app-surface,#fff);border-radius:10px;max-height:320px;overflow:auto}.ink-cloud-row{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--app-line,#dbe3ef);padding:8px 0}.ink-cloud-status{display:block;font-size:.75rem;color:var(--app-muted,#607085);margin-top:6px}
+
+.ink-format{display:inline-flex;flex-wrap:wrap;gap:5px}.ink-format select{width:auto;min-width:72px;font-size:.75rem;padding:5px;border:1px solid var(--app-line,#dbe3ef);border-radius:7px;background:var(--app-surface,#fff);color:var(--app-text,#203047)}
+
+.ink-object-inspector{display:grid;gap:8px;margin:6px 0;padding:10px;border:1px solid var(--app-line,#dbe3ef);border-radius:8px;background:var(--app-surface,#fff)}.ink-object-inspector[hidden]{display:none}.ink-object-text{width:100%;min-height:80px;padding:8px;font:15px/1.4 system-ui,sans-serif}.ink-object-inspector small{color:var(--app-muted,#607085)}
