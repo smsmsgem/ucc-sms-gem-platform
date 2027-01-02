@@ -1,6 +1,7 @@
 "use server";
 import { z } from "zod";
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { transaction } from "../../lib/db";
 import { requireApprovedAccount } from "../../lib/session";
 import {
@@ -211,12 +212,7 @@ export async function startSession(
     );
     return row.id;
   });
-  const modeVal = String(form.get("mode") ?? "");
-  const confirmAnswers =
-    modeVal === "practice" && form.get("confirmAnswers") === "true";
-  if (id) {
-    redirect("/exam-prep/" + id + (confirmAnswers ? "?confirm=1" : ""));
-  }
+  if (id) redirect("/exam-prep/" + id);
   return { error };
 }
 
@@ -268,7 +264,7 @@ export async function answerQuestion(
     ]);
     return row.mode === "practice"
       ? { answer: q.answer, explanation: q.explanation, selected: value }
-      : { saved: true };
+      : { saved: true, selected: value };
   });
 }
 
@@ -288,14 +284,20 @@ export async function recordReviewVisit(id: string, question: string) {
   });
 }
 
-export async function submitSession(id: string) {
+export async function submitSession(id: string): Promise<{ submitted: true } | { error: string }> {
   const a = await requireApprovedAccount();
-  if (!uuid.safeParse(id).success) return;
-  await transaction(async (run) => {
+  if (!uuid.safeParse(id).success) return { error: "Invalid session." };
+  const submitted = await transaction(async (run) => {
     const row = await lockedAttempt(run, id, a.id, a.cohort_id);
-    if (row && !row.submitted_at) await finishAttempt(run, row);
+    if (!row) return false;
+    if (!row.submitted_at) await finishAttempt(run, row);
+    return true;
   });
-  redirect("/exam-prep/" + id);
+  if (!submitted) return { error: "This session is unavailable." };
+  // Refresh the result route even though it has the same URL as the runner.
+  revalidatePath("/exam-prep/" + id);
+  revalidatePath("/exam-prep");
+  return { submitted: true };
 }
 
 export async function bookmarkQuestion(id: string, question: string) {
@@ -322,16 +324,16 @@ export async function bookmarkQuestion(id: string, question: string) {
   });
 }
 
-export async function discardAttempt(id: string) {
+export async function discardAttempt(id: string): Promise<{ discarded: true } | { error: string }> {
   const a = await requireApprovedAccount();
-  if (!uuid.safeParse(id).success) redirect("/exam-prep");
-  await transaction(async (run) => {
-    await run(
-      "DELETE FROM mcq_attempts WHERE id=$1 AND owner_id=$2 AND cohort_id=$3 AND submitted_at IS NULL",
-      [id, a.id, a.cohort_id],
-    );
-  });
-  redirect("/exam-prep");
+  if (!uuid.safeParse(id).success) return { error: "Invalid session." };
+  const deleted = await transaction((run) => run<{ id: string }>(
+    "DELETE FROM mcq_attempts WHERE id=$1 AND owner_id=$2 AND cohort_id=$3 AND submitted_at IS NULL AND mode<>'live' RETURNING id",
+    [id, a.id, a.cohort_id],
+  ));
+  if (!deleted.length) return { error: "This session cannot be discarded." };
+  revalidatePath("/exam-prep");
+  return { discarded: true };
 }
 
 export async function toggleFlaggedQuestion(questionId: string) {

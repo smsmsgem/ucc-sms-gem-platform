@@ -12,7 +12,6 @@ import {
   Delete,
   Flag,
   Grid2x2,
-  Lock,
   LogOut,
   Palette,
   Send,
@@ -68,38 +67,6 @@ function getServerPalette(): PaletteKey {
   return "pink";
 }
 
-const CONFIRM_PREF_KEY = "mms-exam-confirm-pref";
-const CONFIRM_PREF_EVENT = "mms-exam-confirm-pref-change";
-
-function subscribeConfirm(cb: () => void) {
-  if (typeof window === "undefined") return () => {};
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === CONFIRM_PREF_KEY) cb();
-  };
-  window.addEventListener("storage", onStorage);
-  window.addEventListener(CONFIRM_PREF_EVENT, cb);
-  return () => {
-    window.removeEventListener("storage", onStorage);
-    window.removeEventListener(CONFIRM_PREF_EVENT, cb);
-  };
-}
-
-function readStoredConfirm(fallback: boolean): boolean {
-  if (typeof window === "undefined") return fallback;
-  try {
-    const raw = window.localStorage.getItem(CONFIRM_PREF_KEY);
-    if (raw === "1") return true;
-    if (raw === "0") return false;
-  } catch {
-    // ignore storage errors
-  }
-  return fallback;
-}
-
-function cleanSessionTitle(raw: string): string {
-  return raw.replace(/\s*\((?:Review|Reviewed|Trial|Exam)\)\s*$/i, "").trim();
-}
-
 function formatCountdown(ms: number) {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
   const hrs = Math.floor(totalSec / 3600);
@@ -128,7 +95,7 @@ function applyCalcOp(a: number, b: number, op: string): number {
 
 export function Runner({
   id,
-  title,
+  pendingStorageKey,
   mode,
   questions,
   reviewQuestions,
@@ -138,10 +105,9 @@ export function Runner({
   serverNow,
   initialFeedback,
   initialBookmarks,
-  initialConfirmEachAnswer = false,
 }: {
   id: string;
-  title: string;
+  pendingStorageKey: string;
   mode: "practice" | "exam" | "live" | "review";
   questions: PublicQuestion[];
   reviewQuestions?: AttemptQuestion[];
@@ -151,7 +117,6 @@ export function Runner({
   serverNow: number;
   initialFeedback: Record<string, { answer: number; explanation: string }>;
   initialBookmarks: string[];
-  initialConfirmEachAnswer?: boolean;
 }) {
   const router = useRouter();
   const isPractice = mode === "practice";
@@ -171,22 +136,14 @@ export function Runner({
       : initialAnswers,
   );
   const [feedback, setFeedback] = useState(initialFeedback);
-  const confirmEachAnswer = useSyncExternalStore(
-    subscribeConfirm,
-    () => (isPractice ? readStoredConfirm(initialConfirmEachAnswer) : false),
-    () => (isPractice ? initialConfirmEachAnswer : false),
-  );
-  const [drafts, setDrafts] = useState<Record<string, number>>({});
-  const [lockedIds, setLockedIds] = useState<string[]>(() =>
-    initialConfirmEachAnswer && isPractice ? Object.keys(initialAnswers) : [],
-  );
+  const [restored, setRestored] = useState(isReview);
   const [bookmarkedQIds, setBookmarkedQIds] =
     useState<string[]>(initialBookmarks);
   const [flags, setFlags] = useState<string[]>([]);
   const [struck, setStruck] = useState<Record<string, number[]>>({});
   const [status, setStatus] = useState("All answers saved");
   const [busy, setBusy] = useState(false);
-  const [navOpenMobile, setNavOpenMobile] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   const [calcOpen, setCalcOpen] = useState(false);
   const [exitModalOpen, setExitModalOpen] = useState(false);
@@ -201,6 +158,8 @@ export function Runner({
 
   const queue = useRef<Promise<void>>(Promise.resolve());
   const pending = useRef(new Map<string, number>());
+  const pendingStored = useRef(true);
+  const hydrated = useRef(false);
   const offset = useRef(0);
   const submitting = useRef(false);
 
@@ -210,6 +169,7 @@ export function Runner({
   function goToQuestion(nextIndex: number) {
     const clamped = Math.max(0, Math.min(questions.length - 1, nextIndex));
     setIndex(clamped);
+    window.scrollTo({ top: 0, behavior: "auto" });
     const target = questions[clamped];
     if (isReview && target) {
       setAnswers((prev) =>
@@ -227,33 +187,6 @@ export function Runner({
   useEffect(() => {
     applyPaletteToDocument(paletteKey);
   }, [paletteKey]);
-
-  // Sync initial Trial query param into global user preference if unset
-  useEffect(() => {
-    if (!isPractice || !initialConfirmEachAnswer) return;
-    try {
-      if (window.localStorage.getItem(CONFIRM_PREF_KEY) === null) {
-        window.localStorage.setItem(CONFIRM_PREF_KEY, "1");
-        window.dispatchEvent(new Event(CONFIRM_PREF_EVENT));
-      }
-    } catch {
-      // Ignore storage errors
-    }
-  }, [initialConfirmEachAnswer, isPractice]);
-
-  const toggleConfirmEachAnswer = () => {
-    if (!isPractice) return;
-    const next = !confirmEachAnswer;
-    try {
-      window.localStorage.setItem(CONFIRM_PREF_KEY, next ? "1" : "0");
-    } catch {
-      // Ignore storage errors
-    }
-    window.dispatchEvent(new Event(CONFIRM_PREF_EVENT));
-    if (!next) {
-      setDrafts({});
-    }
-  };
 
   const firstQuestionId = questions[0]?.id ?? "";
   useEffect(() => {
@@ -273,8 +206,8 @@ export function Runner({
         }
         return;
       }
-      if (e.key === "Escape" && navOpenMobile) {
-        setNavOpenMobile(false);
+      if (e.key === "Escape" && navOpen) {
+        setNavOpen(false);
         return;
       }
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -287,33 +220,60 @@ export function Runner({
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [index, themeOpen, confirmOpen, exitModalOpen, calcOpen, navOpenMobile]);
+  }, [index, themeOpen, confirmOpen, exitModalOpen, calcOpen, navOpen]);
+
+  // Only the unsent edits live in tab-scoped storage. The server remains
+  // authoritative; nothing here includes the answer key or explanations.
+  function persistPending() {
+    try {
+      if (pending.current.size) {
+        window.sessionStorage.setItem(pendingStorageKey, JSON.stringify([...pending.current]));
+      } else {
+        window.sessionStorage.removeItem(pendingStorageKey);
+      }
+      pendingStored.current = true;
+    } catch {
+      pendingStored.current = false;
+    }
+  }
+
+  function clearPending() {
+    pending.current.clear();
+    persistPending();
+  }
 
   function flush() {
-    queue.current = queue.current.then(async () => {
-      for (const [key, value] of pending.current) {
+    queue.current = queue.current.catch(() => {}).then(async () => {
+      for (const [key, value] of [...pending.current]) {
+        if (pending.current.get(key) !== value) continue;
         try {
           const result = await answerQuestion(id, key, value);
           if (result.error) {
             setStatus(result.error);
-            if ("submitted" in result && result.submitted) router.refresh();
+            if ("submitted" in result && result.submitted) {
+              clearPending();
+              router.refresh();
+            }
             return;
           }
-          if (pending.current.get(key) === value) pending.current.delete(key);
+          const stillLatest = pending.current.get(key) === value;
+          if (stillLatest) {
+            pending.current.delete(key);
+            persistPending();
+          }
           if ("answer" in result && typeof result.answer === "number") {
+            // A practice answer already saved from another tab/device wins.
             setAnswers((a) => ({ ...a, [key]: result.selected ?? value }));
-            setFeedback((f) => ({
-              ...f,
-              [key]: {
-                answer: result.answer!,
-                explanation: result.explanation ?? "",
-              },
-            }));
+            setFeedback((f) => ({ ...f, [key]: {
+              answer: result.answer!, explanation: result.explanation ?? "",
+            } }));
+          } else if (stillLatest && "selected" in result && typeof result.selected === "number") {
+            setAnswers((a) => ({ ...a, [key]: result.selected! }));
           }
         } catch {
-          setStatus(
-            "Offline or connection interrupted. Keep this page open; answers will retry when connected.",
-          );
+          setStatus(pendingStored.current
+            ? "Connection interrupted · answers queued on this device"
+            : "Connection interrupted · keep this page open to retry");
           return;
         }
       }
@@ -323,25 +283,70 @@ export function Runner({
   }
 
   const flushRef = useRef(flush);
+  const clearPendingRef = useRef(clearPending);
+  const persistPendingRef = useRef(persistPending);
   useEffect(() => {
     flushRef.current = flush;
+    clearPendingRef.current = clearPending;
+    persistPendingRef.current = persistPending;
   });
+
+  // Recover a selection made immediately before refresh or a network failure.
+  // Already-persisted Trial answers are never overwritten by a stale cache.
+  useEffect(() => {
+    if (isReview || hydrated.current) return;
+    let active = true;
+    queueMicrotask(() => {
+      if (!active || hydrated.current) return;
+      hydrated.current = true;
+      const restoredAnswers: SavedAnswers = {};
+      const restoredFeedback: Record<string, { answer: number; explanation: string }> = {};
+      try {
+        const stored: unknown = JSON.parse(window.sessionStorage.getItem(pendingStorageKey) ?? "[]");
+        if (Array.isArray(stored)) {
+          for (const entry of stored) {
+            if (!Array.isArray(entry) || entry.length !== 2) continue;
+            const [key, value] = entry;
+            const item = questions.find((question) => question.id === key);
+            if (!item || !Number.isInteger(value) || value < 0 || value >= item.options.length) continue;
+            if (Object.hasOwn(initialAnswers, key) && (isPractice || initialAnswers[key] === value)) continue;
+            if (deadline && new Date(deadline).getTime() <= serverNow) continue;
+            pending.current.set(key, value);
+            restoredAnswers[key] = value;
+            if (isPractice && practiceKey?.[key]) restoredFeedback[key] = practiceKey[key];
+          }
+        }
+      } catch { /* storage may be unavailable or contain invalid data */ }
+      persistPendingRef.current();
+      setAnswers((prev) => ({ ...prev, ...restoredAnswers }));
+      setFeedback((prev) => ({ ...prev, ...restoredFeedback }));
+      setRestored(true);
+      if (pending.current.size) {
+        setStatus("Restoring unsaved answers…");
+        void flushRef.current();
+      }
+    });
+    return () => { active = false; };
+  }, [isReview, isPractice, pendingStorageKey, questions, initialAnswers, practiceKey, deadline, serverNow]);
 
   useEffect(() => {
     if (isReview) return;
-    const online = () => void flushRef.current();
+    const retryPending = () => { if (pending.current.size) void flushRef.current(); };
+    const onVisible = () => { if (document.visibilityState === "visible") retryPending(); };
     const warn = (e: BeforeUnloadEvent) => {
-      if (pending.current.size) {
+      if (pending.current.size && !pendingStored.current) {
         e.preventDefault();
         e.returnValue = "";
       }
     };
-    window.addEventListener("online", online);
+    window.addEventListener("online", retryPending);
     window.addEventListener("beforeunload", warn);
-    const retry = setInterval(online, 15000);
+    document.addEventListener("visibilitychange", onVisible);
+    const retry = setInterval(retryPending, 5000);
     return () => {
-      window.removeEventListener("online", online);
+      window.removeEventListener("online", retryPending);
       window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("visibilitychange", onVisible);
       clearInterval(retry);
     };
   }, [isReview]);
@@ -365,7 +370,10 @@ export function Runner({
         const s = await sessionStatus(id);
         if (!alive || !s) return;
         offset.current = s.now - Date.now();
-        if (s.submitted) router.refresh();
+        if (s.submitted) {
+          clearPendingRef.current();
+          router.refresh();
+        }
       } catch {
         // Retry on next poll
       }
@@ -380,76 +388,31 @@ export function Runner({
   useEffect(() => {
     if (!isReview && remaining === 0 && !submitting.current) {
       submitting.current = true;
-      void flushRef
-        .current()
-        .then(() => submitSession(id))
-        .catch(() => {
-          submitting.current = false;
-          setStatus(
-            "Time ended. Reconnect to retrieve your submitted result.",
-          );
-        });
+      void flushRef.current().then(async () => {
+        const result = await submitSession(id);
+        if ("error" in result) throw new Error(result.error);
+        clearPendingRef.current();
+        router.refresh();
+      }).catch(() => {
+        submitting.current = false;
+        setStatus("Time ended. Reconnect to retrieve your submitted result.");
+      });
     }
-  }, [remaining, id, isReview]);
-
-  function commitAnswer(value: number) {
-    if (
-      isReview ||
-      busy ||
-      (isPractice && (feedback[q.id] || pending.current.has(q.id))) ||
-      remaining === 0
-    )
-      return;
-
-    // 1) Immediately mark chosen option
-    setAnswers((a) => ({ ...a, [q.id]: value }));
-    setDrafts((prev) => {
-      if (!Object.hasOwn(prev, q.id)) return prev;
-      const next = { ...prev };
-      delete next[q.id];
-      return next;
-    });
-    if (confirmEachAnswer) {
-      setLockedIds((prev) => (prev.includes(q.id) ? prev : [...prev, q.id]));
-    }
-
-    // 2) 0ms instant feedback in Trial Mode (zero server wait!)
-    if (isPractice && practiceKey && practiceKey[q.id]) {
-      setFeedback((f) => ({ ...f, [q.id]: practiceKey[q.id] }));
-    }
-
-    // 3) Persist asynchronously to DB
-    pending.current.set(q.id, value);
-    setStatus("Saving…");
-    void flush();
-  }
+  }, [remaining, id, isReview, router]);
 
   function choose(value: number) {
-    const locked =
-      confirmEachAnswer &&
-      (lockedIds.includes(q.id) || Object.hasOwn(initialAnswers, q.id));
-    if (
-      isReview ||
-      busy ||
-      remaining === 0 ||
-      (isPractice && (feedback[q.id] || pending.current.has(q.id))) ||
-      locked
-    ) {
-      return;
+    if (!restored || isReview || busy || submitting.current ||
+      (isPractice && (feedback[q.id] || pending.current.has(q.id))) || remaining === 0) return;
+    // The selection itself is the answer; persist it synchronously in the
+    // reload buffer before requesting the server save.
+    pending.current.set(q.id, value);
+    persistPending();
+    setAnswers((a) => ({ ...a, [q.id]: value }));
+    if (isPractice && practiceKey?.[q.id]) {
+      setFeedback((f) => ({ ...f, [q.id]: practiceKey[q.id] }));
     }
-
-    if (confirmEachAnswer) {
-      setDrafts((prev) => ({ ...prev, [q.id]: value }));
-      return;
-    }
-
-    commitAnswer(value);
-  }
-
-  function handleConfirmCurrentAnswer() {
-    const staged = drafts[q.id];
-    if (typeof staged !== "number") return;
-    commitAnswer(staged);
+    setStatus("Saving…");
+    void flush();
   }
 
   function toggleFlagCurrent() {
@@ -491,6 +454,12 @@ export function Runner({
     setExitingAction("save");
     if (!isReview) {
       await flush();
+      if (pending.current.size) {
+        setStatus("Some answers are still queued. Reconnect before leaving.");
+        setExitingAction(null);
+        setExitModalOpen(false);
+        return;
+      }
     }
     router.push("/exam-prep");
   }
@@ -498,30 +467,38 @@ export function Runner({
   async function handleDiscardAndExit() {
     setExitingAction("discard");
     try {
-      await discardAttempt(id);
+      const result = await discardAttempt(id);
+      if ("error" in result) throw new Error(result.error);
+      clearPending();
+      router.replace("/exam-prep");
     } catch {
+      setStatus("Could not discard this session. Please retry.");
       setExitingAction(null);
       setExitModalOpen(false);
     }
   }
 
   async function confirmAndSubmit() {
+    if (!restored || submitting.current) return;
+    submitting.current = true;
     setConfirmOpen(false);
     setBusy(true);
-    if (!isReview) {
-      await flush();
-      if (pending.current.size) {
-        setStatus("Some answers are not saved. Reconnect before submitting.");
-        setBusy(false);
-        return;
-      }
-    }
     try {
-      await submitSession(id);
-    } catch {
-      setStatus(
-        "Submission could not be confirmed. Retry to check the saved result.",
-      );
+      if (!isReview) {
+        await flush();
+        if (pending.current.size) {
+          throw new Error("Some answers are still queued. Reconnect before submitting.");
+        }
+      }
+      const result = await submitSession(id);
+      if ("error" in result) throw new Error(result.error);
+      clearPending();
+      setStatus("Submitted · loading results…");
+      router.refresh();
+    } catch (error) {
+      setStatus(error instanceof Error && error.message.startsWith("Some answers")
+        ? error.message : "Submission could not be confirmed. Reconnect and retry.");
+      submitting.current = false;
       setBusy(false);
     }
   }
@@ -555,59 +532,8 @@ export function Runner({
 
   return (
     <div className="ex-runner-shell">
-      {/* Slim progress ribbon */}
-      <div className="ex-progress-bar-wrap" aria-label="Session progress">
-        <div className="ex-progress-meta">
-          <span>
-            {answeredCount} / {questions.length}{" "}
-            {isReview ? "viewed" : "answered"}
-          </span>
-          <span className="tabular">{progressPct}%</span>
-        </div>
-        <div
-          className="ex-progress-track"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={questions.length}
-          aria-valuenow={answeredCount}
-        >
-          <div
-            className="ex-progress-fill"
-            style={{ width: `${progressPct}%` }}
-          />
-        </div>
-      </div>
-
-      {/* Focus Header: Theme Picker, Calculator, Close (X) */}
-      <header className="ex-focus-header">
-        <div className="ex-focus-left">
-          <div className="ex-focus-title-wrap">
-            <h1>{cleanSessionTitle(title)}</h1>
-            <p className="ex-focus-sub">
-              <span className="ex-mode-dot-label">{modeLabel}</span>
-              {!isReview && (
-                <>
-                  <span aria-hidden>·</span>
-                  <span role="status" aria-live="polite">
-                    {status}
-                  </span>
-                </>
-              )}
-            </p>
-          </div>
-        </div>
-
+      <header className="ex-focus-header" aria-label="Session controls">
         <div className="ex-focus-tools">
-          {isTimed && remaining !== null && (
-            <div
-              className={`ex-timer-box${remaining < 60000 ? " is-urgent" : ""}`}
-              aria-label="Time remaining"
-            >
-              <Clock size={15} strokeWidth={2} aria-hidden />
-              <span className="tabular">{formatCountdown(remaining)}</span>
-            </div>
-          )}
-
           <button
             type="button"
             className="ex-icon-btn"
@@ -615,9 +541,8 @@ export function Runner({
             aria-label="Choose theme"
             title="Choose theme"
           >
-            <Palette size={18} strokeWidth={2} aria-hidden />
+            <Palette size={20} strokeWidth={2} aria-hidden />
           </button>
-
           <button
             type="button"
             className={`ex-icon-btn${calcOpen ? " is-active" : ""}`}
@@ -626,23 +551,45 @@ export function Runner({
             aria-label="Open calculator"
             title="Calculator"
           >
-            <Calculator size={18} strokeWidth={2} aria-hidden />
-          </button>
-
-          <button
-            type="button"
-            className="ex-icon-btn ex-close-session-btn"
-            onClick={() => setExitModalOpen(true)}
-            aria-label="Leave session"
-            title="Close session"
-          >
-            <X size={18} strokeWidth={2.2} aria-hidden />
+            <Calculator size={20} strokeWidth={2} aria-hidden />
           </button>
         </div>
+        <button
+          type="button"
+          className="ex-icon-btn ex-close-session-btn"
+          onClick={() => setExitModalOpen(true)}
+          aria-label="Leave session"
+          title="Close session"
+          disabled={busy}
+        >
+          <X size={21} strokeWidth={2.1} aria-hidden />
+        </button>
       </header>
 
+      {/* Status belongs to the progress ribbon, not the control-only header. */}
+      <div className="ex-progress-bar-wrap" aria-label="Session progress">
+        <div className="ex-progress-meta">
+          <span className="tabular">
+            {answeredCount} / {questions.length} {isReview ? "viewed" : "answered"}
+          </span>
+          {isTimed && remaining !== null ? (
+            <div className={`ex-timer-box${remaining < 60000 ? " is-urgent" : ""}`} aria-label="Time remaining">
+              <Clock size={15} strokeWidth={2} aria-hidden />
+              <span className="tabular">{formatCountdown(remaining)}</span>
+            </div>
+          ) : <span className="tabular">{progressPct}%</span>}
+        </div>
+        <div className="ex-progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={answeredCount} aria-label="Questions completed">
+          <div className="ex-progress-fill" style={{ width: `${progressPct}%` }} />
+        </div>
+        {!isReview && <p className={`ex-answer-save-status${status === "All answers saved" ? " is-saved" : ""}`} role="status" aria-live="polite">
+          {status === "All answers saved" && <Check size={13} aria-hidden />}
+          {restored ? status : "Restoring answers…"}
+        </p>}
+      </div>
+
       {/* Main Split Stage */}
-      <div className="ex-stage">
+      <div className={`ex-stage${navOpen ? "" : " is-nav-hidden"}`}>
         <main className="ex-stage-main">
           {/* Card 1: Question Surface (Flag & Bookmark live INSIDE the question card) */}
           <article className="ex-question-surface">
@@ -689,182 +636,55 @@ export function Runner({
             </div>
 
             <h2 className="ex-q-stem">{q.stem}</h2>
+          </article>
 
-            {/* Options list */}
-            {isReview ? (
-              <div
-                className="ex-options-list"
-                role="list"
-                aria-label="Revealed answers"
-              >
+          {/* Each option is an independent card, outside the question. */}
+          {isReview ? (
+            <div className="ex-options-list ex-answer-cards" role="list" aria-label="Revealed answers">
+              {q.options.map((option, i) => {
+                const isCorrect = currentFeedback?.answer === i;
+                return (
+                  <div key={i} role="listitem" className={`ex-option-row is-review${isCorrect ? " is-correct" : ""}`}>
+                    <span className="ex-opt-letter">{String.fromCharCode(65 + i)}</span>
+                    <span className="ex-opt-text">{option}</span>
+                    {isCorrect && <span className="ex-opt-state is-correct"><CheckCircle2 size={16} aria-hidden /> Correct</span>}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <fieldset className="ex-options-fieldset ex-answer-cards" disabled={!restored || busy || remaining === 0 || !!currentFeedback}>
+              <legend className="sr-only">Choose one answer</legend>
+              <div className="ex-options-list">
                 {q.options.map((option, i) => {
-                  const isCorrect = currentFeedback?.answer === i;
+                  const selected = answers[q.id] === i;
+                  const isCorrectOpt = currentFeedback?.answer === i;
+                  const isWrongPick = !!currentFeedback && selected && !isCorrectOpt;
+                  const isStruck = struckSet.has(i) && !currentFeedback;
                   return (
-                    <div
-                      key={i}
-                      role="listitem"
-                      className={`ex-option-row is-review${isCorrect ? " is-correct" : ""}`}
-                    >
-                      <span className="ex-opt-letter">
-                        {String.fromCharCode(65 + i)}
-                      </span>
-                      <span className="ex-opt-text">{option}</span>
-                      {isCorrect && (
-                        <span className="ex-opt-state is-correct">
-                          <CheckCircle2 size={16} aria-hidden /> Correct
-                        </span>
+                    <div key={i} className={`ex-option-row${selected ? " is-selected" : ""}${isCorrectOpt ? " is-correct" : ""}${isWrongPick ? " is-wrong" : ""}${isStruck ? " is-struck" : ""}`}>
+                      <label className="ex-option-label">
+                        <input type="radio" name={q.id} checked={selected} onChange={() => choose(i)} className="sr-only" />
+                        <span className="ex-opt-letter">{String.fromCharCode(65 + i)}</span>
+                        <span className="ex-opt-text">{option}</span>
+                        {isCorrectOpt && <span className="ex-opt-state is-correct"><CheckCircle2 size={16} aria-hidden /> Correct</span>}
+                        {isWrongPick && <span className="ex-opt-state is-wrong"><XCircle size={16} aria-hidden /> Incorrect</span>}
+                      </label>
+                      {!currentFeedback && (
+                        <button type="button" className={`ex-strike-btn${isStruck ? " is-active" : ""}`} onClick={() => toggleStrike(i)}
+                          aria-label={isStruck ? `Restore option ${String.fromCharCode(65 + i)}` : `Cross out option ${String.fromCharCode(65 + i)}`}
+                          title={isStruck ? "Restore option" : "Cross out option"}>
+                          <Strikethrough size={17} aria-hidden />
+                        </button>
                       )}
                     </div>
                   );
                 })}
               </div>
-            ) : (
-              <>
-                <fieldset
-                  className="ex-options-fieldset"
-                  disabled={
-                    busy ||
-                    remaining === 0 ||
-                    !!currentFeedback ||
-                    (confirmEachAnswer &&
-                      (lockedIds.includes(q.id) ||
-                        Object.hasOwn(initialAnswers, q.id)))
-                  }
-                >
-                  <legend className="sr-only">Choose one answer</legend>
-                  <div className="ex-options-list">
-                    {q.options.map((option, i) => {
-                      const isLockedQuestion =
-                        !!currentFeedback ||
-                        (confirmEachAnswer &&
-                          (lockedIds.includes(q.id) ||
-                            Object.hasOwn(initialAnswers, q.id)));
-                      const hasDraft =
-                        confirmEachAnswer &&
-                        !isLockedQuestion &&
-                        Object.hasOwn(drafts, q.id);
-                      const isDraftPick = hasDraft && drafts[q.id] === i;
-                      const selected = hasDraft
-                        ? isDraftPick
-                        : answers[q.id] === i;
-                      const isCorrectOpt = currentFeedback?.answer === i;
-                      const isWrongPick =
-                        !!currentFeedback && selected && !isCorrectOpt;
-                      const isStruck = struckSet.has(i) && !isLockedQuestion;
+            </fieldset>
+          )}
 
-                      return (
-                        <div
-                          key={i}
-                          className={`ex-option-row${
-                            selected ? " is-selected" : ""
-                          }${isDraftPick ? " is-draft" : ""}${
-                            isCorrectOpt ? " is-correct" : ""
-                          }${isWrongPick ? " is-wrong" : ""}${
-                            isStruck ? " is-struck" : ""
-                          }`}
-                        >
-                          <label className="ex-option-label">
-                            <input
-                              type="radio"
-                              name={q.id}
-                              checked={selected}
-                              onChange={() => choose(i)}
-                              className="sr-only"
-                            />
-                            <span className="ex-opt-letter">
-                              {String.fromCharCode(65 + i)}
-                            </span>
-                            <span className="ex-opt-text">{option}</span>
-                            {isDraftPick && (
-                              <span className="ex-opt-state is-draft">
-                                Selected
-                              </span>
-                            )}
-                            {isCorrectOpt && (
-                              <span className="ex-opt-state is-correct">
-                                <CheckCircle2 size={16} aria-hidden /> Correct
-                              </span>
-                            )}
-                            {isWrongPick && (
-                              <span className="ex-opt-state is-wrong">
-                                <XCircle size={16} aria-hidden /> Incorrect
-                              </span>
-                            )}
-                          </label>
-                          {!isLockedQuestion && (
-                            <button
-                              type="button"
-                              className={`ex-strike-btn${isStruck ? " is-active" : ""}`}
-                              onClick={() => toggleStrike(i)}
-                              aria-label={
-                                isStruck
-                                  ? `Restore option ${String.fromCharCode(65 + i)}`
-                                  : `Cross out option ${String.fromCharCode(65 + i)}`
-                              }
-                              title={
-                                isStruck ? "Restore option" : "Cross out option"
-                              }
-                            >
-                              <Strikethrough size={15} aria-hidden />
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-
-                {/* Inline Confirm Each Answer Bar inside the Question Card (Trial Mode Only) */}
-                {isPractice && (
-                  <div className="ex-q-confirm-bar">
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={confirmEachAnswer}
-                      className={`ex-q-confirm-toggle${confirmEachAnswer ? " is-on" : ""}`}
-                      onClick={toggleConfirmEachAnswer}
-                    >
-                      <span
-                        className={`ex-lock-switch is-sm${confirmEachAnswer ? " is-on" : ""}`}
-                        aria-hidden
-                      >
-                        <span className="ex-lock-thumb" />
-                      </span>
-                      <span className="ex-q-confirm-toggle-label">
-                        Confirm each answer
-                      </span>
-                    </button>
-
-                    {confirmEachAnswer &&
-                      (!!currentFeedback ||
-                      lockedIds.includes(q.id) ||
-                      Object.hasOwn(initialAnswers, q.id) ? (
-                        <span className="ex-q-locked-badge">
-                          <Lock size={13} aria-hidden />
-                          Answer locked
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="ex-q-confirm-btn"
-                          disabled={
-                            busy ||
-                            remaining === 0 ||
-                            !Object.hasOwn(drafts, q.id)
-                          }
-                          onClick={handleConfirmCurrentAnswer}
-                        >
-                          <Lock size={14} aria-hidden />
-                          <span>Confirm answer</span>
-                        </button>
-                      ))}
-                  </div>
-                )}
-              </>
-            )}
-          </article>
-
-          {/* Card 2: Separate Explanation Card BELOW the Question Card */}
+          {/* Standalone explanation, revealed only in Trial/Review Mode. */}
           {currentFeedback && (
             <section
               className={`ex-explanation-card${
@@ -920,16 +740,17 @@ export function Runner({
         </main>
 
         {/* Question Navigator Panel (desktop sidebar + mobile sheet) */}
-        {navOpenMobile && (
+        {navOpen && (
           <div
             className="ex-nav-backdrop"
             aria-hidden="true"
-            onClick={() => setNavOpenMobile(false)}
+            onClick={() => setNavOpen(false)}
           />
         )}
         <aside
           id="questionNavigator"
-          className={`ex-nav-panel${navOpenMobile ? " is-open" : ""}`}
+          className={`ex-nav-panel${navOpen ? " is-open" : " is-desktop-hidden"}`}
+          hidden={!navOpen}
           aria-label="Question navigator"
         >
           <div className="ex-nav-head">
@@ -944,7 +765,7 @@ export function Runner({
             <button
               type="button"
               className="ex-icon-btn ex-nav-close"
-              onClick={() => setNavOpenMobile(false)}
+              onClick={() => setNavOpen(false)}
               aria-label="Close navigator"
             >
               <X size={16} aria-hidden />
@@ -974,7 +795,7 @@ export function Runner({
                   aria-label={`Question ${i + 1}${isAns ? ", answered" : ""}${isFlg ? ", flagged" : ""}`}
                   onClick={() => {
                     goToQuestion(i);
-                    setNavOpenMobile(false);
+                    setNavOpen(false);
                   }}
                 >
                   <span className="tabular">{i + 1}</span>
@@ -992,9 +813,9 @@ export function Runner({
             <button
               type="button"
               className="adm-btn-primary ex-full-btn"
-              disabled={busy}
+              disabled={busy || !restored}
               onClick={() => {
-                setNavOpenMobile(false);
+                setNavOpen(false);
                 if (isReview) void confirmAndSubmit();
                 else setConfirmOpen(true);
               }}
@@ -1013,53 +834,31 @@ export function Runner({
         </aside>
       </div>
 
-      {/* Sticky Bottom Control Bar */}
-      <footer className="ex-focus-footer">
-        <button
-          type="button"
-          className="ex-ghost-btn"
-          disabled={index === 0}
-          onClick={() => goToQuestion(index - 1)}
-        >
-          <ChevronLeft size={16} aria-hidden />
-          Previous
-        </button>
-
-        <button
-          type="button"
-          className="ex-nav-trigger"
-          onClick={() => setNavOpenMobile((v) => !v)}
-          aria-controls="questionNavigator"
-          aria-expanded={navOpenMobile}
-        >
-          <Grid2x2 size={15} aria-hidden />
-          <span className="tabular">
-            Q {index + 1} / {questions.length}
-          </span>
-        </button>
-
-        {index === questions.length - 1 ? (
-          <button
-            type="button"
-            className="adm-btn-primary"
-            disabled={busy}
-            onClick={() => {
+      <footer className="ex-focus-footer" aria-label="Question controls">
+        <div className="ex-footer-controls">
+          <button type="button" className="ex-ghost-btn" disabled={index === 0 || busy} onClick={() => goToQuestion(index - 1)}>
+            <ChevronLeft size={18} aria-hidden />
+            Previous
+          </button>
+          <button type="button" className="ex-nav-trigger" onClick={() => setNavOpen((v) => !v)} aria-controls="questionNavigator" aria-expanded={navOpen} aria-label="Question navigator" disabled={busy}>
+            <Grid2x2 size={17} aria-hidden />
+            <span>Navigator</span>
+          </button>
+          {index === questions.length - 1 ? (
+            <button type="button" className="adm-btn-primary" disabled={busy || !restored} aria-label={isReview ? "Finish review" : "Submit session"} onClick={() => {
               if (isReview) void confirmAndSubmit();
               else setConfirmOpen(true);
-            }}
-          >
-            {isReview ? "Finish review" : "Submit session"}
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="adm-btn-primary"
-            onClick={() => goToQuestion(index + 1)}
-          >
-            Next
-            <ChevronRight size={16} aria-hidden />
-          </button>
-        )}
+            }}>
+              {isReview ? "Finish" : "Submit"}
+              {!isReview && <Send size={16} aria-hidden />}
+            </button>
+          ) : (
+            <button type="button" className="adm-btn-primary" disabled={busy} onClick={() => goToQuestion(index + 1)}>
+              Next
+              <ChevronRight size={18} aria-hidden />
+            </button>
+          )}
+        </div>
       </footer>
 
       {/* Close (X) → Leave / Save Progress / Discard Attempt Modal */}

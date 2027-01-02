@@ -12,7 +12,6 @@ import {
   FolderOpen,
   GraduationCap,
   Layers,
-  Lock,
   Search,
   Shuffle,
   SlidersHorizontal,
@@ -42,8 +41,6 @@ type SortKey = "starred" | "az" | "most" | "starred_only";
 
 const FAV_KEY = "mms-exam-fav-modules";
 const FAV_EVENT = "mms-exam-fav-change";
-const CONFIRM_PREF_KEY = "mms-exam-confirm-pref";
-const CONFIRM_PREF_EVENT = "mms-exam-confirm-pref-change";
 const PRESET_COUNTS = [10, 20, 30, 50, 75, 100, 150] as const;
 
 const SORT_OPTIONS: { value: SortKey; label: string; desc: string }[] = [
@@ -77,41 +74,6 @@ function readFavoritesRaw(): string {
 
 function getServerFavoritesRaw(): string {
   return "[]";
-}
-
-function subscribeConfirmPref(onStoreChange: () => void) {
-  if (typeof window === "undefined") return () => {};
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === CONFIRM_PREF_KEY) onStoreChange();
-  };
-  window.addEventListener("storage", onStorage);
-  window.addEventListener(CONFIRM_PREF_EVENT, onStoreChange);
-  return () => {
-    window.removeEventListener("storage", onStorage);
-    window.removeEventListener(CONFIRM_PREF_EVENT, onStoreChange);
-  };
-}
-
-function readConfirmPref(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return window.localStorage.getItem(CONFIRM_PREF_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function getServerConfirmPref(): boolean {
-  return false;
-}
-
-function writeConfirmPref(next: boolean) {
-  try {
-    window.localStorage.setItem(CONFIRM_PREF_KEY, next ? "1" : "0");
-    window.dispatchEvent(new Event(CONFIRM_PREF_EVENT));
-  } catch {
-    // Ignore storage limits
-  }
 }
 
 const FOLDER_ACCENTS = [
@@ -694,11 +656,6 @@ function SessionSetupModal({
   const maxSelectable = Math.min(150, Math.max(1, selection.available));
   const [count, setCount] = useState<number>(Math.min(10, maxSelectable));
   const [shuffleQuestions, setShuffleQuestions] = useState<boolean>(true);
-  const confirmEachAnswer = useSyncExternalStore(
-    subscribeConfirmPref,
-    readConfirmPref,
-    getServerConfirmPref,
-  );
   const [minutes, setMinutes] = useState<number>(
     Math.max(5, Math.min(240, Math.ceil(Math.min(10, maxSelectable) * 1.5))),
   );
@@ -769,13 +726,6 @@ function SessionSetupModal({
                 type="hidden"
                 name="lockOrder"
                 value={shuffleQuestions ? "false" : "true"}
-              />
-              <input
-                type="hidden"
-                name="confirmAnswers"
-                value={
-                  mode === "practice" && confirmEachAnswer ? "true" : "false"
-                }
               />
               <input type="hidden" name="topic" value="" />
               <input type="hidden" name="filter" value="all" />
@@ -908,33 +858,6 @@ function SessionSetupModal({
                     </span>
                   </button>
 
-                  {mode === "practice" && (
-                    <button
-                      type="button"
-                      className={`ex-lock-row${confirmEachAnswer ? " is-locked" : ""}`}
-                      role="switch"
-                      aria-checked={confirmEachAnswer}
-                      onClick={() => writeConfirmPref(!confirmEachAnswer)}
-                    >
-                      <span className="ex-lock-ico" aria-hidden>
-                        <Lock size={14} />
-                      </span>
-                      <span className="ex-lock-copy">
-                        <b>Confirm each answer</b>
-                        <small>
-                          {confirmEachAnswer
-                            ? "Tap Confirm to lock your answer on each question"
-                            : "Answers lock immediately when you pick an option"}
-                        </small>
-                      </span>
-                      <span
-                        className={`ex-lock-switch${confirmEachAnswer ? " is-on" : ""}`}
-                        aria-hidden
-                      >
-                        <span className="ex-lock-thumb" />
-                      </span>
-                    </button>
-                  )}
                 </div>
               </div>
 

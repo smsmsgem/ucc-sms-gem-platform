@@ -3,7 +3,7 @@ import { z } from "zod";
 import { query, transaction } from "../../../lib/db";
 import { grade, studentQuestions } from "../../../lib/mcq";
 import { lockedAttempt, serverTime } from "../../../lib/mcq-server";
-import { requireApprovedAccount } from "../../../lib/session";
+import { digest, requireApprovedAccount } from "../../../lib/session";
 import { ExamShell } from "../exam-shell";
 import "../exam.css";
 import { ResultsReview } from "./results-review";
@@ -11,14 +11,12 @@ import { Runner } from "./runner";
 
 export default async function AttemptPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ attempt: string }>;
-  searchParams: Promise<{ confirm?: string }>;
 }) {
   const a = await requireApprovedAccount();
-  const [{ attempt: id }, sp] = await Promise.all([params, searchParams]);
-  const initialConfirmEachAnswer = sp?.confirm === "1";
+  const { attempt: id } = await params;
+  const pendingStorageKey = "mms-exam-pending:" + digest(a.id + ":" + id);
   if (!z.uuid().safeParse(id).success) notFound();
   const attempt = await transaction((run) =>
     lockedAttempt(run, id, a.id, a.cohort_id),
@@ -54,6 +52,7 @@ export default async function AttemptPage({
       <ExamShell role={a.role}>
         <ResultsReview
           title={attempt.title}
+          pendingStorageKey={pendingStorageKey}
           mode={attempt.mode}
           canReview={canReview}
           passMark={attempt.pass_mark}
@@ -68,8 +67,9 @@ export default async function AttemptPage({
   return (
     <ExamShell role={a.role} focusMode>
       <Runner
+        key={id}
         id={id}
-        title={attempt.title}
+        pendingStorageKey={pendingStorageKey}
         mode={attempt.mode}
         questions={studentQuestions(attempt.questions)}
         reviewQuestions={
@@ -83,7 +83,6 @@ export default async function AttemptPage({
         serverNow={serverTime()}
         initialFeedback={feedback}
         initialBookmarks={bookmarks.map((b) => b.question_id)}
-        initialConfirmEachAnswer={initialConfirmEachAnswer}
       />
     </ExamShell>
   );
