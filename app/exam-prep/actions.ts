@@ -59,7 +59,7 @@ export async function startSession(
         return;
       }
       const questions = await run<AttemptQuestion>(
-        `SELECT r.id,q.id AS "questionId",r.stem,r.options,r.answer,r.explanation FROM mcq_assessment_items i JOIN mcq_revisions r ON r.id=i.revision_id JOIN mcq_questions q ON q.id=r.question_id WHERE i.assessment_id=$1 ORDER BY i.position`,
+        `SELECT r.id,q.id AS "questionId",r.stem,r.options,r.answer,r.explanation,r.images FROM mcq_assessment_items i JOIN mcq_revisions r ON r.id=i.revision_id JOIN mcq_questions q ON q.id=r.question_id WHERE i.assessment_id=$1 ORDER BY i.position`,
         [live],
       );
       if (!questions.length) return;
@@ -137,7 +137,7 @@ export async function startSession(
       }
       const rangeSize = end - start + 1;
       questions = await run<AttemptQuestion>(
-        `SELECT r.id,q.id AS "questionId",r.stem,r.options,r.answer,r.explanation
+        `SELECT r.id,q.id AS "questionId",r.stem,r.options,r.answer,r.explanation,r.images
          FROM mcq_questions q
          JOIN mcq_revisions r ON r.id=q.current_revision
          JOIN class_courses c ON c.id=q.course_id AND c.cohort_id=q.cohort_id
@@ -164,7 +164,7 @@ export async function startSession(
           ? "ORDER BY q.created_at ASC, q.id ASC"
           : "ORDER BY random()";
       questions = await run<AttemptQuestion>(
-        `SELECT r.id,q.id AS "questionId",r.stem,r.options,r.answer,r.explanation
+        `SELECT r.id,q.id AS "questionId",r.stem,r.options,r.answer,r.explanation,r.images
          FROM mcq_questions q
          JOIN mcq_revisions r ON r.id=q.current_revision
          JOIN class_courses c ON c.id=q.course_id AND c.cohort_id=q.cohort_id

@@ -11,7 +11,8 @@ import {
 import Link from "next/link";
 import { query } from "../../../lib/db";
 import { ensureStarterExamModules } from "../../../lib/exam-seed";
-import { questionDraft, type DraftQuestion } from "../../../lib/mcq";
+import { contentKey, courseForDraft, type ImportDraft, type ImportMetadata } from "../../../lib/mcq-import";
+import { existingImportKeys, reviewKeys, usableDraft } from "../../../lib/mcq-import-review";
 import { requireRole } from "../../../lib/session";
 import { BankWorkspace, type BankQuestion } from "./bank-workspace";
 import {
@@ -36,7 +37,7 @@ export default async function Bank({
 
   const [courses, kpiRows, questions] = await Promise.all([
     query<Course>(
-      "SELECT id,name,module FROM class_courses WHERE cohort_id=$1 OR $2::boolean ORDER BY module, name",
+      "SELECT id,name,module,cohort_id FROM class_courses WHERE cohort_id=$1 OR $2::boolean ORDER BY module, name",
       scope,
     ),
     query<{
@@ -57,7 +58,7 @@ export default async function Bank({
     query<BankQuestion>(
       `SELECT q.id, q.course_id, q.topic, q.source, q.status, q.practice_enabled,
          c.name AS course_name, c.module AS module_name,
-         r.stem, r.options, r.answer, r.explanation
+         r.stem, r.options, r.answer, r.explanation, r.images
        FROM mcq_questions q
        JOIN mcq_revisions r ON r.id=q.current_revision
        JOIN class_courses c ON c.id=q.course_id
@@ -77,54 +78,48 @@ export default async function Bank({
     | {
         course_id: string;
         source: string;
-        drafts: DraftQuestion[];
+        drafts: ImportDraft[];
         extracted_text: string;
+        cohort_id: string;
+        metadata: ImportMetadata;
       }
     | undefined;
   if (param.import && /^[\da-f-]{36}$/i.test(param.import)) {
     [imported] = await query<{
       course_id: string;
       source: string;
-      drafts: DraftQuestion[];
+      drafts: ImportDraft[];
       extracted_text: string;
+      cohort_id: string;
+      metadata: ImportMetadata;
     }>(
-      `SELECT i.* FROM mcq_imports i JOIN class_courses c ON c.id=i.course_id
+      `SELECT i.*,c.cohort_id FROM mcq_imports i JOIN class_courses c ON c.id=i.course_id
        WHERE i.id=$1 AND i.owner_id=$2 AND (c.cohort_id=$3 OR $4::boolean)`,
       [param.import, admin.id, ...scope],
     );
   }
 
-  const stemKey = (stem: string) =>
-    stem.trim().replace(/\s+/g, " ").toLowerCase();
-  const batchCounts = new Map<string, number>();
-  for (const draft of imported?.drafts ?? []) {
-    const key = stemKey(draft.stem);
-    batchCounts.set(key, (batchCounts.get(key) ?? 0) + 1);
-  }
-  const bankMatches = imported
-    ? await query<{ key: string }>(
-        `SELECT DISTINCT lower(trim(regexp_replace(r.stem, '[[:space:]]+', ' ', 'g'))) AS key
-         FROM mcq_questions q JOIN mcq_revisions r ON r.id=q.current_revision
-         WHERE q.course_id=$1 AND lower(trim(regexp_replace(r.stem, '[[:space:]]+', ' ', 'g')))=ANY($2::text[])`,
-        [imported.course_id, [...batchCounts.keys()]],
-      )
-    : [];
-  const existingStems = new Set(bankMatches.map((row) => row.key));
-
-  const readyCount = imported
-    ? imported.drafts.filter((draft) => {
-        const key = stemKey(draft.stem);
-        return (
-          questionDraft.safeParse(draft).success &&
-          (batchCounts.get(key) ?? 0) === 1 &&
-          !existingStems.has(key)
-        );
-      }).length
-    : 0;
-  const needCorrectionCount = imported
-    ? imported.drafts.filter((draft) => !questionDraft.safeParse(draft).success)
-        .length
-    : 0;
+  const batchCounts = imported ? reviewKeys(imported.drafts, imported.course_id) : new Map<string,number>();
+  const existingKeys = imported ? await existingImportKeys(query, imported.cohort_id, imported.drafts, imported.course_id) : new Set<string>();
+  const importedCourses = courses.filter(c => c.cohort_id === imported?.cohort_id);
+  const ready = (draft: ImportDraft) => {
+    const id = courseForDraft(draft, imported!.course_id);
+    return !!id && importedCourses.some(c => c.id === id) && usableDraft(draft);
+  };
+  const readyCount = imported ? imported.drafts.filter(draft => {
+    const id = courseForDraft(draft, imported!.course_id);
+    if (!id || !ready(draft)) return false;
+    const key = contentKey(draft,id);
+    return batchCounts.get(key) === 1 && !existingKeys.has(key);
+  }).length : 0;
+  const needCorrectionCount = imported ? imported.drafts.filter(draft => !ready(draft)).length : 0;
+  const history = await query<{ id: string; source: string; item_count: number; saved_count: number; assessment_only: boolean }>(
+    `SELECT i.id,i.source,jsonb_array_length(i.drafts)::int AS item_count,
+       (SELECT count(*)::int FROM mcq_questions q WHERE q.import_id=i.id) AS saved_count,
+       COALESCE((i.metadata->>'assessmentOnly')::boolean,false) AS assessment_only
+       FROM mcq_imports i JOIN class_courses c ON c.id=i.course_id
+       WHERE i.owner_id=$1 AND (c.cohort_id=$2 OR $3::boolean) ORDER BY i.created_at DESC LIMIT 12`, [admin.id,...scope]);
+  const assessmentOnly = param.assessment === "1" || imported?.metadata?.assessmentOnly === true;
 
   return (
     <div className="adm-page qb-page">
@@ -203,8 +198,7 @@ export default async function Bank({
           <div>
             <h2>Universal Importer</h2>
             <p className="qb-muted-note">
-              Upload a Word document, PDF, or text file—or paste formatted
-              questions directly—to preview and verify before saving.
+              Import tagged questions from Word, PDF, text, Markdown or JSON. Review and save them to the correct module and discipline.
             </p>
           </div>
         </div>
@@ -215,10 +209,18 @@ export default async function Bank({
           <summary>Supported text format example</summary>
           <pre className="qb-code-sample">
             {
-              "1. Which number is even?\nA. Three\nB. Four\nAnswer: B\nExplanation: Four is divisible by two."
+              "MODULE: Musculoskeletal\nDISCIPLINE: Anatomy\n\n1. Question text\nA. First choice\nB. Second choice\nAnswer: B\nExplanation: Source rationale."
             }
           </pre>
         </details>
+        {!!history.length && <details className="qb-disclosure">
+          <summary>Recent imports — reopen a saved review</summary>
+          <div className="qb-import-history">
+            {history.map(item => <Link className="ex-ghost-btn" key={item.id} href={"/admin/question-bank?import="+item.id+(item.assessment_only ? "&assessment=1":"")}>
+              {item.source} · {item.saved_count}/{item.item_count} saved
+            </Link>)}
+          </div>
+        </details>}
       </section>
 
       {/* Active Import Review Stage */}
@@ -242,10 +244,11 @@ export default async function Bank({
             <SaveImportDraftsForm
               importId={param.import}
               readyCount={readyCount}
-              assessmentOnly={param.assessment === "1"}
+              assessmentOnly={assessmentOnly}
             />
           )}
 
+          {imported.metadata?.warnings?.map((warning,index) => <p className="qb-muted-note" key={index}>{warning}</p>)}
           <details className="qb-disclosure">
             <summary>Extracted source text</summary>
             <pre className="qb-code-sample qb-source-pre">
@@ -255,9 +258,13 @@ export default async function Bank({
 
           <div className="qb-review-items">
             {imported.drafts.map((draft, i) => {
-              const valid = questionDraft.safeParse(draft).success;
-              const isBankDup = existingStems.has(stemKey(draft.stem));
-              const isBatchDup = (batchCounts.get(stemKey(draft.stem)) ?? 0) > 1;
+              const mappedCourse = courseForDraft(draft, imported.course_id);
+              const valid = ready(draft);
+              const key = mappedCourse ? contentKey(draft,mappedCourse) : "";
+              const isBankDup = existingKeys.has(key);
+              const isBatchDup = (batchCounts.get(key) ?? 0) > 1;
+              const ids = new Set([...(draft.imageIds ?? []), ...(draft.candidateImageIds ?? [])]);
+              const sourceImages = (imported.metadata?.images ?? []).filter(image => ids.has(image.id));
               return (
                 <details
                   className={`qb-review-item${valid ? " is-valid" : " is-needs-fix"}`}
@@ -276,7 +283,7 @@ export default async function Bank({
                         />
                       )}
                       <span>
-                        Question {i + 1} ·{" "}
+                        Question {draft.sourceNumber ?? i + 1} ·{" "}
                         {valid ? "Ready for review" : "Needs correction"}
                         {isBankDup ? " · Possible duplicate in bank" : ""}
                         {isBatchDup ? " · Repeated in this import" : ""}
@@ -288,10 +295,16 @@ export default async function Bank({
                     </span>
                   </summary>
                   <div className="qb-review-body">
+                    {(draft.module || draft.discipline) && <p className="qb-muted-note">Source category: {draft.module || "No module"} / {draft.discipline || "No discipline"}</p>}
+                    {!mappedCourse && <p className="ex-alert">Choose an existing module and discipline for this question.</p>}
+                    {draft.issues?.map((issue,index) => <p className="qb-muted-note" key={index}>{issue}</p>)}
                     <QuestionForm
-                      courses={courses}
-                      course={imported.course_id}
-                      initial={{ ...draft, practice_enabled: param.assessment !== "1" }}
+                      courses={importedCourses}
+                      course={mappedCourse ?? undefined}
+                      initial={{ ...draft, practice_enabled: !assessmentOnly }}
+                      sourceImages={sourceImages}
+                      selectedImageIds={draft.imageIds}
+                      requireImageReview={!!draft.candidateImageIds?.length}
                       source={imported.source}
                       importId={param.import}
                       position={i}

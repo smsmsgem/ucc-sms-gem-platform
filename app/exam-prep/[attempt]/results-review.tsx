@@ -213,6 +213,12 @@ export function ResultsReview({
                   </div>
 
                   <h3>{q.stem}</h3>
+            {!!q.images?.length && <div className="ex-question-images">
+              {q.images.map((src,index) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={index} src={src} alt={"Question illustration " + (index + 1)} />
+              ))}
+            </div>}
 
                   <div className="ex-options-list is-compact">
                     {q.options.map((opt, optIdx) => {

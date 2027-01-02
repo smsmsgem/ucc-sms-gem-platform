@@ -637,6 +637,12 @@ export function Runner({
             </div>
 
             <h2 className="ex-q-stem">{q.stem}</h2>
+            {!!q.images?.length && <div className="ex-question-images">
+              {q.images.map((src,index) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={index} src={src} alt={"Question illustration " + (index + 1)} />
+              ))}
+            </div>}
           </article>
 
           {/* Each option is an independent card, outside the question. */}
