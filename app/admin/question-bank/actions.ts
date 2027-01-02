@@ -94,7 +94,7 @@ export async function importQuestions(
     "INSERT INTO mcq_imports (owner_id,course_id,source,extracted_text,drafts) VALUES ($1,$2,$3,$4,$5) RETURNING id",
     [admin.id, course.id, source, text, JSON.stringify(drafts)],
   );
-  redirect("/admin/question-bank?import=" + saved.id);
+  redirect("/admin/question-bank?import=" + saved.id + (form.get("assessmentOnly") === "true" ? "&assessment=1" : ""));
 }
 
 export async function saveQuestion(_: State, form: FormData): Promise<State> {
@@ -253,6 +253,7 @@ export async function saveImportDrafts(
     .max(120)
     .safeParse(form.get("topic") ?? "");
   const publishBatch = form.get("publishBatch") === "on";
+  const practiceEnabled = form.get("assessmentOnly") !== "on";
   if (!id.success || !topic.success)
     return { error: "Check the import and topic." };
 
@@ -309,7 +310,7 @@ export async function saveImportDrafts(
       if (frequencies.get(key) !== 1 || existing.has(key)) continue;
       const [question] = await run<{ id: string }>(
         `INSERT INTO mcq_questions (cohort_id,course_id,created_by,topic,source,status,practice_enabled,import_id,import_position)
-         VALUES ($1,$2,$3,$4,$5,$6,true,$7,$8) RETURNING id`,
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
         [
           batch.cohort_id,
           batch.course_id,
@@ -317,6 +318,7 @@ export async function saveImportDrafts(
           topic.data,
           batch.source,
           targetStatus,
+          practiceEnabled,
           id.data,
           position,
         ],

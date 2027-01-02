@@ -25,7 +25,7 @@ import "../../exam-prep/exam.css";
 export default async function Bank({
   searchParams,
 }: {
-  searchParams: Promise<{ import?: string; search?: string; course?: string }>;
+  searchParams: Promise<{ import?: string; search?: string; course?: string; assessment?: string }>;
 }) {
   const admin = await requireRole("admin");
   await ensureStarterExamModules(admin.cohort_id, admin.id);
@@ -209,7 +209,7 @@ export default async function Bank({
           </div>
         </div>
 
-        <ImportForm courses={courses} />
+        <ImportForm courses={courses} assessmentOnly={param.assessment === "1"} />
 
         <details className="qb-disclosure">
           <summary>Supported text format example</summary>
@@ -242,6 +242,7 @@ export default async function Bank({
             <SaveImportDraftsForm
               importId={param.import}
               readyCount={readyCount}
+              assessmentOnly={param.assessment === "1"}
             />
           )}
 
@@ -290,7 +291,7 @@ export default async function Bank({
                     <QuestionForm
                       courses={courses}
                       course={imported.course_id}
-                      initial={draft}
+                      initial={{ ...draft, practice_enabled: param.assessment !== "1" }}
                       source={imported.source}
                       importId={param.import}
                       position={i}
@@ -315,7 +316,7 @@ export default async function Bank({
           </span>
         </summary>
         <div className="qb-add-body">
-          <QuestionForm courses={courses} />
+          <QuestionForm courses={courses} initial={{ practice_enabled: param.assessment !== "1" }} />
         </div>
       </details>
 

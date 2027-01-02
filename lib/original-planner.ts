@@ -1,17 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { plannerBundleUrl } from './planner-assets';
 
 export const archiveDirectory = join(process.cwd(), 'reference', 'original');
 
 const workerRegistration = '<script>if("serviceWorker" in navigator && location.protocol!=="file:"){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}</script>';
 const navigationMarker = '<div class="side-label">YOUR WORKSPACE</div>';
 const polish = readFile(join(process.cwd(), 'lib', 'planner-polish.css'), 'utf8');
-const themeScript = readFile(join(process.cwd(), 'lib', 'planner-theme.js'), 'utf8');
-const checkinScript = readFile(join(process.cwd(), 'lib', 'planner-checkin.js'), 'utf8');
-const homeScript = readFile(join(process.cwd(), 'lib', 'planner-home.js'), 'utf8');
-const inkScript = readFile(join(process.cwd(), 'lib', 'planner-ink.js'), 'utf8');
-const inkStyle = readFile(join(process.cwd(), 'lib', 'planner-ink.css'), 'utf8');
-const homeStyle = readFile(join(process.cwd(), 'lib', 'planner-home.css'), 'utf8');
 const source = readFile(join(archiveDirectory, 'index.html'), 'utf8');
 
 function scriptValue(value: unknown) {
@@ -19,12 +14,13 @@ function scriptValue(value: unknown) {
 }
 
 export async function plannerHtml(account: { namespace: string; name: string; admin: boolean }, nonce: string) {
-  const original = await source;
+  const [original, uiScript, uiStyle] = await Promise.all([source, plannerBundleUrl('ui.js'), plannerBundleUrl('ui.css')]);
   if (!original.includes(workerRegistration) || !original.includes(navigationMarker)) {
     throw new Error('The original planner archive has changed. Review the authenticated adapter.');
   }
   const accountLinks = `<nav class="nav legacy-account" aria-label="Account">
     <a class="legacy-account-link" href="/exam-prep">Exam Prep</a>
+    <a class="legacy-account-link" href="/live-assessments">Live Assessments</a>
  ${account.admin ? '<a class="legacy-account-link" href="/admin">Admin Console</a>' : ''}
     <form action="/planner/sign-out" method="post" id="legacy-sign-out"><button type="submit">Sign out</button></form>
   </nav>`;
@@ -212,6 +208,6 @@ export async function plannerHtml(account: { namespace: string; name: string; ad
     .replace("if(tag==='SPAN'&&a.name==='style'){", "if(['SPAN','P','H2','H3','LI'].includes(tag)&&a.name==='style'){")
     .replace("filter(x=>/^(color|background-color)\\s*:\\s*(#[0-9a-f]{3,8}|rgb\\([0-9, .%]+\\)|[a-z]+)$/i.test(x));", "filter(x=>/^(color|background-color)\\s*:\\s*(#[0-9a-f]{3,8}|rgb\\([0-9, .%]+\\)|[a-z]+)$/i.test(x)||/^font-family\\s*:\\s*(Arial|Georgia|Verdana|[\"']?Times New Roman[\"']?)$/i.test(x)||/^font-size\\s*:\\s*(small|medium|large|x-large|(?:1[0-9]|2[0-9]|3[0-2])px)$/i.test(x)||/^text-align\\s*:\\s*(left|center|right|justify)$/i.test(x)||/^font-weight\\s*:\\s*(normal|bold|[1-9]00)$/i.test(x)||/^font-style\\s*:\\s*(normal|italic)$/i.test(x)||/^text-decoration(-line)?\\s*:\\s*underline$/i.test(x));")
     .replaceAll('window.pdfjsLib.getDocument({', 'window.pdfjsLib.getDocument({isEvalSupported:false,')
-    .concat(`<style>${await homeStyle}</style><script nonce="${nonce}">${await themeScript}</script><script nonce="${nonce}">${await homeScript}</script><script nonce="${nonce}">${await checkinScript}</script><style>${await inkStyle}</style><script nonce="${nonce}">${await inkScript}</script>`)
+    .concat(`<link rel="stylesheet" href="${uiStyle}"><script nonce="${nonce}" src="${uiScript}"></script>`)
     .replace(' onerror="this.style.display=\'none\';this.parentElement.classList.add(\'cover-fallback\')"', '');
 }

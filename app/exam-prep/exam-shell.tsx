@@ -102,8 +102,9 @@ const SIDEBAR_SECTIONS: NavSection[] = [
     label: "Workspace",
     collapsible: false,
     links: [
-      { slug: "dashboard", label: "Home", href: "/planner?page=dashboard", icon: Home },
+      { slug: "dashboard", label: "Home", href: "/planner", icon: Home },
       { slug: "exam-prep", label: "Exam Prep", href: "/exam-prep", icon: GraduationCap, isNextLink: true },
+      { slug: "live-assessments", label: "Live Assessments", href: "/live-assessments", icon: CalendarClock, isNextLink: true },
       { slug: "academicworld", label: "Academic World", href: "/planner?page=academicworld", icon: Compass },
       { slug: "academics", label: "My Timetable", href: "/planner?page=academics", icon: Calendar },
       { slug: "classes", label: "My Classes", href: "/planner?page=classes", icon: Clock },
@@ -174,7 +175,7 @@ const SIDEBAR_SECTIONS: NavSection[] = [
 ];
 
 const MOBILE_DOCK_ITEMS: NavEntry[] = [
-  { slug: "dashboard", label: "Home", href: "/planner?page=dashboard", icon: Home },
+  { slug: "dashboard", label: "Home", href: "/planner", icon: Home },
   { slug: "academics", label: "Timetable", href: "/planner?page=academics", icon: Calendar },
   { slug: "learning", label: "Study", href: "/planner?page=learning", icon: BookOpen },
   { slug: "pbl", label: "PBL", href: "/planner?page=pbl", icon: Users },
@@ -185,6 +186,7 @@ export function ExamShell({
   role,
   focusMode = false,
   heroGradient = false,
+  currentSection = "exam-prep",
   notifications = [],
   headerControls,
   mobileHeaderExtra,
@@ -193,6 +195,7 @@ export function ExamShell({
   role: Role;
   focusMode?: boolean;
   heroGradient?: boolean;
+  currentSection?: "exam-prep" | "live-assessments";
   notifications?: ExamNotification[];
   headerControls?: React.ReactNode;
   mobileHeaderExtra?: React.ReactNode;
@@ -300,14 +303,15 @@ export function ExamShell({
         aria-label="Main navigation"
       >
         <div className="adm-brand">
-          <Link
-            href="/planner?page=dashboard"
-            prefetch={false}
+          {/* The planner is an HTML route handler, not an App Router page. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a
+            href="/planner"
             className="adm-brand-title"
             onClick={() => setMobileOpen(false)}
           >
             My Medical School
-          </Link>
+          </a>
           <button
             type="button"
             className="adm-icon-btn adm-sidebar-close"
@@ -342,7 +346,7 @@ export function ExamShell({
                   <div className="adm-nav-group">
                     {section.links.map((item) => {
                       const Icon = item.icon;
-                      const isActive = item.slug === "exam-prep";
+                      const isActive = item.slug === currentSection;
                       if (item.isNextLink) {
                         return (
                           <Link
@@ -358,16 +362,15 @@ export function ExamShell({
                         );
                       }
                       return (
-                        <Link
+                        <a
                           key={item.slug}
                           href={item.href}
-                          prefetch={false}
                           className="adm-nav-item"
                           onClick={() => setMobileOpen(false)}
                         >
                           <Icon size={18} aria-hidden />
                           <span className="adm-nav-text">{item.label}</span>
-                        </Link>
+                        </a>
                       );
                     })}
                   </div>
@@ -444,7 +447,7 @@ export function ExamShell({
                 <div className="ex-header-controls">{headerControls}</div>
               ) : (
                 !heroGradient && (
-                  <span className="ex-topbar-title">Exam Prep</span>
+                  <span className="ex-topbar-title">{currentSection === "live-assessments" ? "Live Assessments" : "Exam Prep"}</span>
                 )
               )}
             </div>
@@ -494,7 +497,7 @@ export function ExamShell({
       <nav className="ex-mobile-dock" aria-label="Mobile navigation">
         {MOBILE_DOCK_ITEMS.map((item) => {
           const Icon = item.icon;
-          const isActive = item.slug === "exam-prep";
+          const isActive = item.slug === currentSection;
           if (item.isNextLink) {
             return (
               <Link
@@ -510,16 +513,15 @@ export function ExamShell({
             );
           }
           return (
-            <Link
+            <a
               key={item.slug}
               href={item.href}
-              prefetch={false}
               className="ex-dock-item"
               onClick={() => setMobileOpen(false)}
             >
               <Icon size={20} aria-hidden />
               <small>{item.label}</small>
-            </Link>
+            </a>
           );
         })}
       </nav>

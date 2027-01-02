@@ -56,7 +56,7 @@ export default async function AttemptPage({
           mode={attempt.mode}
           canReview={canReview}
           passMark={attempt.pass_mark}
-          result={result}
+          result={canReview ? result : null}
           questions={canReview ? attempt.questions : []}
           answers={canReview ? attempt.answers : {}}
         />

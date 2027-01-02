@@ -5,7 +5,7 @@ import { query } from './db';
 
 export type Role = 'student' | 'admin' | 'super_admin';
 
-type Account = {
+export type Account = {
   id: string;
   display_name: string;
   cohort_id: string;

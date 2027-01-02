@@ -12,10 +12,14 @@ async function signIn(page: Page, index: string) {
 }
 
 async function dismissIntro(page: Page) {
-  const onboarding = page.locator('#onboardSkip');
+  // The redesigned check-in is shown once per day, not on every reload.
+  await expect(page.locator('html')).not.toHaveClass(/planner-booting/);
+  if (await page.evaluate('db.settings.lastDailyBriefing === isoToday()')) {
+    await expect(page.locator('#dailyBriefing')).toBeHidden();
+    return;
+  }
   const daily = page.locator('#closeDaily');
-  await expect(onboarding.or(daily)).toBeVisible();
-  if (await onboarding.isVisible()) await onboarding.click();
+  await expect(daily).toBeVisible();
   await daily.click();
 }
 
