@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { gunzipSync } from 'node:zlib';
 
 test('inline notebook ink saves independently of typing and survives re-opening', async ({ page }) => {
   await page.goto('/login');
@@ -158,8 +159,10 @@ test('PBL and secretary handwriting remains inside original sections', async ({ 
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/planner$/);
   await expect(page.locator('#sidebar')).toBeVisible();
-  if(await page.locator('#onboardSkip').isVisible()) await page.locator('#onboardSkip').click();
-  if(await page.locator('#closeDaily').isVisible()) await page.locator('#closeDaily').click();
+  // The daily check-in opens asynchronously after the first login. Wait for
+  // it to appear before interacting with controls underneath the modal.
+  await expect(page.locator('#closeDaily')).toBeVisible();
+  await page.locator('#closeDaily').click();
   await page.evaluate("db.cases.unshift({id:crypto.randomUUID(),title:'Fictional PBL',module:'Community Medicine',month:'December',status:'In progress',description:''})");
   await page.evaluate("caseId=db.cases[0].id;page='workspace';meeting='meeting1';stepIndex=0;render()");
   const original = page.locator('#view .rich-editor[data-save], #view textarea[data-save]').first();
@@ -214,8 +217,10 @@ test('recover synced minutes sections together without overwriting an existing r
     expect((await page.request.post(api,{headers:{Origin:origin},data:{key,upload,count:1,bytes:data.length,expectedRevision:0,title:'Fictional grouped minutes',kind:'minutes'}})).status()).toBe(200);
   }
   await expect(page.locator('#sidebar')).toBeVisible();
-  if(await page.locator('#onboardSkip').isVisible()) await page.locator('#onboardSkip').click();
-  if(await page.locator('#closeDaily').isVisible()) await page.locator('#closeDaily').click();
+  // The daily check-in opens asynchronously after the first login. Wait for
+  // it to appear before interacting with controls underneath the modal.
+  await expect(page.locator('#closeDaily')).toBeVisible();
+  await page.locator('#closeDaily').click();
   await page.evaluate("page='secretary';render()");
   await page.getByRole('button',{name:'Cloud notebooks',exact:true}).click();
   const group=page.locator('.ink-cloud-row').filter({hasText:'Fictional grouped minutes'});
@@ -236,14 +241,17 @@ test('recover synced minutes sections together without overwriting an existing r
 });
 
 test('opted-in cloud sync uploads offline edits after reconnecting',async({page})=>{
+  test.setTimeout(45000);
   await page.goto('/login');
   await page.getByLabel('Index number').fill('DEMO-OTHER');
   await page.getByLabel('Password').fill('Fictional classroom only!');
   await page.getByRole('button',{name:'Sign in'}).click();
   await expect(page).toHaveURL(/\/planner$/);
   await expect(page.locator('#sidebar')).toBeVisible();
-  if(await page.locator('#onboardSkip').isVisible()) await page.locator('#onboardSkip').click();
-  if(await page.locator('#closeDaily').isVisible()) await page.locator('#closeDaily').click();
+  // The daily check-in opens asynchronously after the first login. Wait for
+  // it to appear before interacting with controls underneath the modal.
+  await expect(page.locator('#closeDaily')).toBeVisible();
+  await page.locator('#closeDaily').click();
   await page.locator('#sidebar button[data-page="notebook"]').click();
   const title='Fictional offline sync '+crypto.randomUUID();
   await page.locator('#noteTitle').fill(title);
@@ -255,6 +263,11 @@ test('opted-in cloud sync uploads offline edits after reconnecting',async({page}
   await page.context().setOffline(true);
   await page.getByRole('textbox',{name:'Typed text on this page'}).fill('Fictional offline entry');
   await expect(page.locator('.ink-status')).toHaveText('Saved on this device');
+  await expect(page.locator('.ink-cloud-status')).toHaveText('Saved offline · waiting for connection');
+  // Let the first queued retry observe the offline state, then simulate a
+  // missed reconnect event (e.g. a suspended/backgrounded browser tab).
+  await page.waitForTimeout(1700);
+  await page.evaluate(()=>window.addEventListener('online',event=>event.stopImmediatePropagation(),{capture:true,once:true}));
   await page.context().setOffline(false);
   await expect(page.locator('.ink-cloud-status')).toHaveText('Cloud synced',{timeout:20000});
   await expect.poll(async()=>{
@@ -262,4 +275,13 @@ test('opted-in cloud sync uploads offline edits after reconnecting',async({page}
     const data=await r.json();
     return data.documents.find((d:{title:string})=>d.title===title)?.revision||0;
   },{timeout:20000}).toBeGreaterThanOrEqual(2);
+  const listing=await page.request.get('/api/notebook/sync');
+  const {documents}=await listing.json();
+  const synced=documents.find((d:{title:string})=>d.title===title);
+  const params=new URLSearchParams({key:synced.document_key,revision:String(synced.revision),part:'0'});
+  const response=await page.request.get('/api/notebook/sync?'+params);
+  expect(response.ok()).toBeTruthy();
+  const bytes=await response.body();
+  const payload=JSON.parse((bytes[0]===1?gunzipSync(bytes.subarray(1)):bytes.subarray(1)).toString('utf8'));
+  expect(payload.doc.pages[0].text).toBe('Fictional offline entry');
 });
