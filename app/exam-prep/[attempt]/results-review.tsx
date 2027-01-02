@@ -8,13 +8,14 @@ import {
   XCircle,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { AttemptQuestion, SavedAnswers } from "../../../lib/mcq";
 
 type FilterKind = "all" | "wrong" | "correct" | "unanswered";
 
 export function ResultsReview({
   title,
+  pendingStorageKey,
   mode,
   canReview,
   passMark,
@@ -23,6 +24,7 @@ export function ResultsReview({
   answers,
 }: {
   title: string;
+  pendingStorageKey: string;
   mode: "practice" | "exam" | "live" | "review";
   canReview: boolean;
   passMark: number;
@@ -37,6 +39,9 @@ export function ResultsReview({
   answers: SavedAnswers;
 }) {
   const [filter, setFilter] = useState<FilterKind>("all");
+  useEffect(() => {
+    try { window.sessionStorage.removeItem(pendingStorageKey); } catch { /* storage unavailable */ }
+  }, [pendingStorageKey]);
   const isReviewMode = mode === "review";
 
   const filteredQuestions = questions

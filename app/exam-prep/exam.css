@@ -2960,36 +2960,6 @@ html[data-theme="dark"] .ex-setup-banner {
   border-bottom: 1px solid var(--app-line, #e8dce2);
 }
 
-.ex-focus-left {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-width: 0;
-}
-
-.ex-focus-title-wrap {
-  min-width: 0;
-}
-
-.ex-focus-title-wrap h1 {
-  margin: 0;
-  font-size: clamp(0.95rem, 2.2vw, 1.12rem);
-  line-height: 1.25;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.ex-focus-sub {
-  margin: 0.12rem 0 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.38rem;
-  font-size: 0.8rem;
-  color: var(--app-muted, #695c64);
-}
-
 .ex-focus-tools {
   display: flex;
   align-items: center;
@@ -3255,87 +3225,6 @@ html[data-theme="dark"] .ex-setup-banner {
   color: var(--app-text, #1c1419);
 }
 
-/* Inline Confirm Each Answer Bar inside the Question Card */
-.ex-q-confirm-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  padding-top: 0.85rem;
-  border-top: 1px solid var(--app-line, #e8dce2);
-}
-
-.ex-q-confirm-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  min-height: 36px;
-  padding: 0 0.7rem 0 0.45rem;
-  border-radius: 9999px;
-  border: 1px solid var(--app-line, #e8dce2);
-  background: var(--app-bg, #fbf7f9);
-  color: var(--app-muted, #695c64);
-  font: inherit;
-  font-size: 0.8rem;
-  font-weight: 650;
-  cursor: pointer;
-  box-shadow: none;
-  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
-}
-
-.ex-q-confirm-toggle:hover,
-.ex-q-confirm-toggle.is-on {
-  border-color: var(--app-accent, #c83e7b);
-  background: var(--app-soft, #f7eef2);
-  color: var(--app-text, #1c1419);
-}
-
-.ex-q-confirm-toggle-label {
-  white-space: nowrap;
-}
-
-.ex-q-confirm-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.42rem;
-  min-height: 38px;
-  padding: 0 1.1rem;
-  border: 0;
-  border-radius: 9999px;
-  background: var(--app-accent, #c83e7b);
-  color: var(--app-on-accent, #ffffff);
-  font: inherit;
-  font-size: 0.84rem;
-  font-weight: 740;
-  cursor: pointer;
-  box-shadow: none;
-  transition: opacity 140ms ease;
-}
-
-.ex-q-confirm-btn:hover:not(:disabled) {
-  opacity: 0.92;
-}
-
-.ex-q-confirm-btn:disabled {
-  opacity: 0.42;
-  cursor: not-allowed;
-}
-
-.ex-q-locked-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  min-height: 32px;
-  padding: 0 0.78rem;
-  border-radius: 9999px;
-  background: var(--app-soft, #f7eef2);
-  color: var(--app-accent, #c83e7b);
-  font-size: 0.78rem;
-  font-weight: 720;
-}
-
 /* Explanation Callout */
 .ex-explanation-box {
   padding: 1rem 1.15rem;
@@ -3429,7 +3318,6 @@ html[data-theme="dark"] .ex-setup-banner {
     max-height: calc(100dvh - 10rem);
     overflow-y: auto;
   }
-  .ex-nav-close,
   .ex-nav-backdrop {
     display: none;
   }
@@ -3571,11 +3459,6 @@ html[data-theme="dark"] .ex-setup-banner {
   cursor: pointer;
 }
 
-@media (min-width: 960px) {
-  .ex-nav-trigger {
-    display: none;
-  }
-}
 
 .ex-confirm-stats {
   display: grid;
@@ -5344,18 +5227,6 @@ html[data-theme="dark"] .ex-home-palette-option {
     padding: 0.62rem 0.85rem;
     gap: 0.55rem;
   }
-  .ex-focus-left {
-    flex: 1;
-    min-width: 0;
-  }
-  .ex-focus-title-wrap h1 {
-    font-size: 0.94rem;
-    max-width: none;
-  }
-  .ex-focus-sub {
-    font-size: 0.74rem;
-    gap: 0.3rem;
-  }
   .ex-focus-tools {
     gap: 0.35rem;
   }
@@ -5425,14 +5296,6 @@ html[data-theme="dark"] .ex-home-palette-option {
     width: 38px;
     min-width: 38px;
   }
-  .ex-q-confirm-bar {
-    gap: 0.6rem;
-    padding-top: 0.75rem;
-  }
-  .ex-q-confirm-btn {
-    flex: 1 1 auto;
-    min-height: 40px;
-  }
   .ex-explanation-card {
     padding: 0.95rem;
     border-radius: 18px;
@@ -5476,4 +5339,127 @@ html[data-theme="dark"] .ex-home-palette-option {
   .ex-live-dot {
     animation: none !important;
   }
+}
+
+/* Focused exam runner: controls-only header, distinct question/answer surfaces. */
+.ex-runner-shell .ex-focus-header {
+  min-height: 62px;
+  padding: 9px clamp(12px, 3vw, 30px);
+}
+.ex-runner-shell .ex-focus-tools { gap: 8px; }
+.ex-runner-shell .ex-focus-header .ex-icon-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 12px;
+}
+.ex-runner-shell .ex-progress-bar-wrap {
+  width: 100%;
+  max-width: 840px;
+  margin: 0 auto;
+  background: transparent;
+  border: 0;
+  padding: 12px clamp(12px, 3vw, 24px) 0;
+  gap: 6px;
+}
+.ex-runner-shell .ex-progress-meta {
+  align-items: center;
+  min-height: 24px;
+}
+.ex-runner-shell .ex-timer-box {
+  min-height: 30px;
+  border-radius: 8px;
+  padding-inline: 10px;
+}
+.ex-answer-save-status {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  min-height: 18px;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  font-weight: 550;
+  color: var(--app-muted);
+  overflow-wrap: anywhere;
+}
+.ex-answer-save-status.is-saved { color: var(--ex-ok-fg); }
+.ex-runner-shell .ex-stage { padding-top: clamp(12px, 2vw, 24px); }
+.ex-runner-shell .ex-stage-main { gap: 14px; }
+.ex-runner-shell .ex-question-surface {
+  gap: 16px;
+  padding: clamp(16px, 3vw, 28px);
+  border-radius: 16px;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 3%);
+}
+.ex-runner-shell .ex-q-kicker { letter-spacing: 0.025em; }
+.ex-runner-shell .ex-card-flag-btn { border-radius: 9px; }
+.ex-runner-shell .ex-card-bookmark-btn { border-radius: 9px; }
+.ex-runner-shell .ex-option-row {
+  min-height: 64px;
+  background: var(--app-surface);
+  border-radius: 13px;
+  border: 1px solid var(--app-line);
+  box-shadow: 0 2px 7px rgb(0 0 0 / 2%);
+}
+.ex-runner-shell .ex-option-row.is-selected { background: var(--app-soft); border-color: var(--app-accent); }
+.ex-runner-shell .ex-option-row.is-correct { background: var(--ex-ok-bg); border-color: var(--ex-ok-border); }
+.ex-runner-shell .ex-option-row.is-wrong { background: var(--ex-err-bg); border-color: var(--ex-err-border); }
+.ex-runner-shell .ex-option-row:has(input:focus-visible) { outline: 2px solid var(--app-accent); outline-offset: 2px; }
+.ex-runner-shell .ex-opt-letter { background: var(--app-soft); }
+.ex-runner-shell .ex-option-row.is-selected .ex-opt-letter { background: var(--app-accent); }
+.ex-runner-shell .ex-option-row.is-correct .ex-opt-letter { background: var(--ex-ok-fg); }
+.ex-runner-shell .ex-option-row.is-wrong .ex-opt-letter { background: var(--ex-err-fg); }
+.ex-runner-shell .ex-strike-btn { width: 44px; min-width: 44px; }
+.ex-runner-shell .ex-explanation-card { border-radius: 16px; box-shadow: none; }
+.ex-runner-shell .ex-nav-panel[hidden] { display: none; }
+.ex-runner-shell .ex-focus-footer {
+  padding: 10px clamp(12px, 3vw, 24px) calc(10px + env(safe-area-inset-bottom, 0px));
+  display: block;
+}
+.ex-footer-controls {
+  width: 100%;
+  max-width: 792px;
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.ex-runner-shell .ex-footer-controls > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  min-height: 48px;
+  margin: 0;
+  padding: 0 8px;
+  border-radius: 11px;
+  font-size: 0.88rem;
+  line-height: 1.1;
+  font-weight: 650;
+  white-space: nowrap;
+  box-shadow: none;
+}
+.ex-runner-shell .ex-footer-controls > button svg { flex-shrink: 0; }
+.ex-runner-shell .ex-nav-trigger[aria-expanded="true"] { border-color: var(--app-accent); color: var(--app-accent); }
+.ex-runner-shell button:focus-visible { outline: 2px solid var(--app-accent); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .ex-runner-shell .ex-stage-main { gap: 12px; }
+  .ex-runner-shell .ex-option-label, .ex-runner-shell .ex-option-row.is-review { align-items: center; }
+  .ex-runner-shell .ex-option-label:has(.ex-opt-state), .ex-runner-shell .ex-option-row.is-review:has(.ex-opt-state) {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr);
+    row-gap: 5px;
+  }
+  .ex-runner-shell .ex-opt-state { grid-column: 2; }
+  .ex-runner-shell .ex-footer-controls > button { gap: 4px; font-size: 0.8rem; padding-inline: 4px; }
+  .ex-runner-shell .ex-footer-controls > button svg { width: 15px; height: 15px; }
+}
+@media (max-width: 340px) {
+  .ex-footer-controls { gap: 5px; }
+  .ex-runner-shell .ex-footer-controls > button { font-size: 0.74rem; }
 }
