@@ -5487,7 +5487,7 @@ html[data-theme="dark"] .ex-home-palette-option {
 .mb-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.8rem; }
 .mb-head h1 { margin:0; font-size:clamp(1.55rem,2.7vw,2rem); font-weight:700; letter-spacing:-.04em; }
 .mb-metrics { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:.65rem; }
-.mb-metric { background:var(--app-surface,#fff); color:var(--app-text,#17212a); border:1px solid var(--app-line,#dadfe3); border-radius:12px; display:flex; flex-direction:column; gap:.6rem; padding:.9rem .8rem; text-align:left; min-width:0; cursor:pointer; }
+.mb-metric { align-items:flex-start; justify-content:flex-start; background:var(--app-surface,#fff); color:var(--app-text,#17212a); border:1px solid var(--app-line,#dadfe3); border-radius:12px; display:flex; flex-direction:column; gap:.6rem; padding:.9rem .8rem; text-align:left; min-width:0; cursor:pointer; }
 .mb-metric span { display:flex; align-items:center; gap:.35rem; color:var(--app-muted,#69757c); font-size:.73rem; font-weight:600; white-space:normal; }
 .mb-metric strong { font-size:1.65rem; font-weight:700; line-height:1; font-variant-numeric:tabular-nums; }
 .mb-metric.is-active { border-color:var(--app-accent,#0d766d); background:var(--app-soft,#e7f4f1); }
@@ -5545,7 +5545,7 @@ html[data-theme="dark"] .ex-home-palette-option {
 .mb-hierarchy { display:grid; gap:.75rem; }
 .mb-module { background:var(--app-surface,#fff); border:1px solid var(--app-line,#dadfe3); border-radius:12px; overflow:hidden; }
 .mb-module-head,.mb-discipline-row { display:flex; align-items:center; gap:.55rem; padding:.7rem .85rem; }
-.mb-module-head>button:first-child,.mb-discipline-row>button:first-child { color:var(--app-text); background:none; border:0; display:flex; align-items:center; text-align:left; gap:.6rem; padding:.4rem 0; flex:1; min-width:0; cursor:pointer; }
+.mb-module-head>button:first-child,.mb-discipline-row>button:first-child { color:var(--app-text); background:none; border:0; display:flex; align-items:center; justify-content:flex-start; text-align:left; gap:.6rem; padding:.4rem 0; flex:1; min-width:0; cursor:pointer; }
 .mb-module-head strong { display:block; font-size:.94rem; }
 .mb-module-head small { display:block; color:var(--app-muted); font-size:.75rem; margin-top:.2rem; }
 .mb-rotated { transform:rotate(90deg); }
