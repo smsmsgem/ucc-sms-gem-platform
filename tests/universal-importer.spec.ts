@@ -76,7 +76,7 @@ async function login(page: Page, index: string) {
 test("tagged Markdown and MedNexus JSON import map across disciplines, restore review and retain images", async ({page,browser}) => {
   test.setTimeout(120_000);
   await login(page,"DEMO-ADMIN");
-  await page.goto("/admin/question-bank");
+  await page.goto("/admin/question-bank?importer=1");
   await page.getByLabel("Question document").setInputFiles({
     name:"tagged.md",mimeType:"text/markdown",
     buffer:Buffer.from(`# MODULE: Musculoskeletal
@@ -100,13 +100,13 @@ Answer: A`),
   await expect(page.getByRole("heading",{name:"Review tagged.md"})).toBeVisible();
   await expect(page.getByText("3 extracted · 2 ready to save · 1 need correction")).toBeVisible();
   const previewUrl = page.url();
-  await page.goto("/admin/question-bank");
+  await page.goto("/admin/question-bank?importer=1");
   await page.getByText("Recent imports — reopen a saved review").click();
   await page.getByRole("link",{name:/tagged.md · 0\/3 saved/}).click();
   await expect(page).toHaveURL(previewUrl);
   await page.getByRole("button",{name:"Save valid drafts"}).click();
   await expect(page.getByText("2 drafts saved.",{exact:true})).toBeVisible();
-  await page.goto("/admin/question-bank");
+  await page.goto("/admin/question-bank?importer=1");
   // A tiny valid original fixture image, not a patient image.
   const media = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=";
   await page.getByLabel("Question document").setInputFiles({
