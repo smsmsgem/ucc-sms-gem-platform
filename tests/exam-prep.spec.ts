@@ -59,7 +59,7 @@ test("admin import review → practice → timed exam → controlled live assess
     ["fictional.docx", wordFixture],
     ["fictional.pdf", pdfFixture],
   ] as const) {
-    await page.goto("/admin/question-bank");
+    await page.goto("/admin/question-bank?importer=1");
     await page
       .getByLabel("Course", { exact: true })
       .first()
@@ -75,7 +75,7 @@ test("admin import review → practice → timed exam → controlled live assess
       page.getByText("Question 1 · Ready for review", { exact: true }),
     ).toBeVisible();
   }
-  await page.goto("/admin/question-bank");
+  await page.goto("/admin/question-bank?importer=1");
   await page
     .getByLabel("Course", { exact: true })
     .first()
@@ -97,7 +97,7 @@ test("admin import review → practice → timed exam → controlled live assess
   // A completed review has no remaining valid new records; repeat saves are disabled.
   await expect(page.getByRole("button", { name: "Save valid drafts" })).toBeDisabled();
 
-  await page.goto("/admin/question-bank");
+  await page.goto("/admin/question-bank?importer=1");
   await page
     .getByLabel("Course", { exact: true })
     .first()
@@ -198,20 +198,14 @@ test("admin import review → practice → timed exam → controlled live assess
   // Editing the bank must not change the answer key already captured by this exam.
   async function reviseAnswer(answer: string, explanation: string) {
     await page.goto("/admin/question-bank");
-    const saved = page.locator("details").filter({
-      has: page.locator("summary", {
-        hasText: "Which fictional number is even?",
-      }),
-    });
-    await saved.locator("summary").click();
-    await saved
-      .getByLabel("Correct answer", { exact: true })
-      .selectOption(answer);
-    await saved.getByLabel("Explanation", { exact: true }).fill(explanation);
-    await saved
-      .getByRole("button", { name: "Save question", exact: true })
-      .click();
-    await expect(saved.getByRole("status")).toContainText("Saved.");
+    const saved = page.locator("article.mb-card").filter({hasText:"Which fictional number is even?"});
+    await saved.getByRole("link",{name:"Open",exact:true}).click();
+    await page.getByRole("button",{name:"Answers",exact:true}).click();
+    await page.getByLabel("Correct answer "+String.fromCharCode(65+Number(answer))).check();
+    await page.getByRole("button",{name:"Explanation",exact:true}).click();
+    await page.getByRole("textbox",{name:"Explanation",exact:true}).fill(explanation);
+    await page.getByRole("button",{name:"Save and publish",exact:true}).click();
+    await expect(page.getByRole("status")).toContainText("Saved.");
   }
   await reviseAnswer("0", "Fictional newer revision rationale.");
   await student.reload();

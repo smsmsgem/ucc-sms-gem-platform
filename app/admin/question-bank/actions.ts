@@ -6,12 +6,12 @@ import { z } from "zod";
 import { createHash } from "node:crypto";
 import { query, transaction } from "../../../lib/db";
 import { questionDraft } from "../../../lib/mcq";
-import { extractImport } from "../../../lib/mcq-import-document";
+import { extractImport, makeImageCollector } from "../../../lib/mcq-import-document";
 import { contentKey, courseForDraft, importBatches, IMPORT_MAX_QUESTIONS, IMPORT_FILE_BYTES, resolveCourse, type ImportCourse, type ImportDraft, type ImportMetadata } from "../../../lib/mcq-import";
 import { existingImportKeys, resolvedImages, reviewKeys, usableDraft } from "../../../lib/mcq-import-review";
 import { requireRole } from "../../../lib/session";
 
-type State = { error?: string; saved?: boolean };
+type State = { error?: string; saved?: boolean; id?: string };
 const uuid = z.uuid();
 
 async function allowedCourse(id: string) {
@@ -92,10 +92,7 @@ export async function importQuestions(
 export async function saveQuestion(_: State, form: FormData): Promise<State> {
   const courseId = uuid.safeParse(form.get("course"));
   const id = z.union([uuid, z.literal("")]).safeParse(form.get("id") ?? "");
-  const options = String(form.get("options") ?? "")
-    .split("\n")
-    .map((x) => x.trim())
-    .filter(Boolean);
+  const options = form.has("option") ? form.getAll("option").map(String) : String(form.get("options") ?? "").split("\n").map(x => x.trim()).filter(Boolean);
   const data = questionDraft.safeParse({
     stem: form.get("stem"),
     options,
@@ -132,6 +129,13 @@ export async function saveQuestion(_: State, form: FormData): Promise<State> {
   const status = form.get("publish") === "on" ? "published" : "draft";
   const practice = form.get("practice") === "on";
   const item = data.data;
+  const uploadedImages = form.getAll("newImage").map(String);
+  try {
+    const collector = makeImageCollector();
+    for (const uri of uploadedImages) collector.add(uri);
+  } catch {
+    return {error:"Choose valid PNG, JPEG or WebP images, with a combined maximum of 3 MB."};
+  }
   const saved = await transaction(async (run) => {
     let questionId = id.data;
     let images: string[] = [];
@@ -173,11 +177,18 @@ export async function saveQuestion(_: State, form: FormData): Promise<State> {
       if (!existing) return false;
       const selected = new Set(form.getAll("image").map(String));
       images = (existing.images ?? []).filter((_,index) => selected.has("saved-" + index));
+      if (uploadedImages.length) {
+        const collector = makeImageCollector();
+        try { for (const uri of [...images,...uploadedImages]) collector.add(uri); }
+        catch { return "invalid_media"; }
+        images = collector.images.map(i=>i.dataUri);
+      }
       await run(
         "UPDATE mcq_questions SET course_id=$2,topic=$3,source=$4,status=$5,practice_enabled=$6 WHERE id=$1",
         [questionId, course.id, topic.data, source.data, status, practice],
       );
     } else {
+      if (uploadedImages.length && !importId) { const collector=makeImageCollector(); for(const uri of uploadedImages) collector.add(uri); images=collector.images.map(i=>i.dataUri); }
       const [question] = await run<{ id: string }>(
         "INSERT INTO mcq_questions (cohort_id,course_id,created_by,topic,source,status,practice_enabled) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id",
         [
@@ -215,8 +226,9 @@ export async function saveQuestion(_: State, form: FormData): Promise<State> {
         questionId,
       ],
     );
-    return true;
+    return questionId;
   });
+  if (saved === "invalid_media") return {error:"Combined images exceed the supported size or format."};
   if (saved === "duplicate")
     return {
       error:
@@ -225,7 +237,7 @@ export async function saveQuestion(_: State, form: FormData): Promise<State> {
   if (!saved) return { error: "This question is unavailable." };
   revalidatePath("/admin/question-bank");
   revalidatePath("/exam-prep");
-  return { saved: true };
+  return { saved: true, id: saved };
 }
 
 export async function archiveQuestion(form: FormData) {
@@ -336,9 +348,13 @@ const bulkActionSchema = z.object({
     "archive",
     "enable_practice",
     "disable_practice",
+    "move",
+    "topic",
   ]),
-  ids: z.array(z.uuid()).min(1).max(200),
-});
+  ids: z.array(z.uuid()).max(200),
+  courses: z.array(z.uuid()).max(200),
+}).refine(v => v.ids.length > 0 || v.courses.length > 0);
+
 
 export async function bulkUpdateQuestions(
   _: { message?: string; error?: string },
@@ -352,16 +368,29 @@ export async function bulkUpdateQuestions(
   const parsed = bulkActionSchema.safeParse({
     operation: form.get("operation"),
     ids: rawIds,
+    courses: form.getAll("courses").map(String),
   });
   if (!parsed.success) {
     return { error: "Select at least one question and a valid action." };
   }
-  const { operation, ids } = parsed.data;
+  const { operation, ids, courses } = parsed.data;
   const isSuper = admin.role === "super_admin";
+  const destination = uuid.safeParse(form.get("targetCourse"));
+  const topic = z.string().trim().max(120).safeParse(form.get("targetTopic") ?? "");
+  if (operation === "move" && !destination.success) return {error:"Choose a destination discipline."};
+  if (operation === "topic" && !topic.success) return {error:"Enter a topic up to 120 characters."};
 
   const updatedIds = await transaction(async (run) => {
     let rows: { id: string }[] = [];
-    if (operation === "publish" || operation === "draft" || operation === "archive") {
+    if (operation === "move" && destination.success) {
+      const [target] = await run<{cohort_id:string}>("SELECT cohort_id FROM class_courses WHERE id=$1 AND (cohort_id=$2 OR $3::boolean)",[destination.data,admin.cohort_id,isSuper]);
+      if (!target) return null;
+      const [outside] = await run<{count:number}>(`SELECT count(*)::int AS count FROM mcq_questions WHERE (id=ANY($1::uuid[]) OR course_id=ANY($2::uuid[])) AND (cohort_id=$3 OR $4::boolean) AND cohort_id<>$5`,[ids,courses,admin.cohort_id,isSuper,target.cohort_id]);
+      if (outside.count) return null;
+      rows=await run<{id:string}>(`UPDATE mcq_questions SET course_id=$1 WHERE (id=ANY($2::uuid[]) OR course_id=ANY($3::uuid[])) AND cohort_id=$4 RETURNING id`,[destination.data,ids,courses,target.cohort_id]);
+    } else if (operation === "topic" && topic.success) {
+      rows=await run<{id:string}>(`UPDATE mcq_questions SET topic=$1 WHERE (id=ANY($2::uuid[]) OR course_id=ANY($5::uuid[])) AND (cohort_id=$3 OR $4::boolean) RETURNING id`,[topic.data,ids,admin.cohort_id,isSuper,courses]);
+    } else if (operation === "publish" || operation === "draft" || operation === "archive") {
       const nextStatus =
         operation === "publish"
           ? "published"
@@ -370,17 +399,17 @@ export async function bulkUpdateQuestions(
             : "archived";
       rows = await run<{ id: string }>(
         `UPDATE mcq_questions SET status=$1
-         WHERE id=ANY($2::uuid[]) AND (cohort_id=$3 OR $4::boolean)
+         WHERE (id=ANY($2::uuid[]) OR course_id=ANY($5::uuid[])) AND (cohort_id=$3 OR $4::boolean)
          RETURNING id`,
-        [nextStatus, ids, admin.cohort_id, isSuper],
+        [nextStatus, ids, admin.cohort_id, isSuper, courses],
       );
     } else {
       const enable = operation === "enable_practice";
       rows = await run<{ id: string }>(
         `UPDATE mcq_questions SET practice_enabled=$1
-         WHERE id=ANY($2::uuid[]) AND (cohort_id=$3 OR $4::boolean)
+         WHERE (id=ANY($2::uuid[]) OR course_id=ANY($5::uuid[])) AND (cohort_id=$3 OR $4::boolean)
          RETURNING id`,
-        [enable, ids, admin.cohort_id, isSuper],
+        [enable, ids, admin.cohort_id, isSuper, courses],
       );
     }
     const auditAction =
@@ -389,19 +418,18 @@ export async function bulkUpdateQuestions(
         : operation === "archive"
           ? "question.archive"
           : "question.save";
-    for (const row of rows) {
-      await run(
-        "INSERT INTO mcq_audit(actor_id,action,target_id) VALUES($1,$2,$3)",
-        [admin.id, auditAction, row.id],
-      );
-    }
+    if (rows.length) await run(
+      "INSERT INTO mcq_audit(actor_id,action,target_id) SELECT $1,$2,id FROM unnest($3::uuid[]) AS id",
+      [admin.id, auditAction, rows.map(row => row.id)],
+    );
     return rows.length;
   });
 
+  if (updatedIds === null) return { error: "Questions can only be moved within their own authorized cohort." };
   revalidatePath("/admin/question-bank");
   revalidatePath("/exam-prep");
   const verb =
-    operation === "publish"
+    operation === "move" ? "moved to the selected discipline" : operation === "topic" ? "updated with the selected topic" : operation === "publish"
       ? "published"
       : operation === "draft"
         ? "moved to draft"
