@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { query } from "../../lib/db";
 import { ensureStarterExamModules } from "../../lib/exam-seed";
 import type { SavedAnswers } from "../../lib/mcq";
@@ -46,8 +47,9 @@ export default async function ExamPrep({
   searchParams: Promise<{ mode?: string; tab?: string }>;
 }) {
   const a = await requireApprovedAccount();
-  await ensureStarterExamModules(a.cohort_id, a.id);
   const sp = await searchParams;
+  if (sp.tab === "live") redirect("/live-assessments");
+  await ensureStarterExamModules(a.cohort_id, a.id);
   const initialReviewMode = sp.mode === "review" || sp.tab === "review";
 
   const [courses, flaggedRows, attempts, notices, upcomingDeadlines] =
@@ -108,7 +110,7 @@ export default async function ExamPrep({
            submitted_at,
            started_at
          FROM mcq_attempts
-         WHERE owner_id=$1 AND cohort_id=$2
+         WHERE owner_id=$1 AND cohort_id=$2 AND mode<>'live'
          ORDER BY started_at DESC
          LIMIT 200`,
         [a.id, a.cohort_id],

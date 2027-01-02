@@ -34,7 +34,7 @@ export function ResultsReview({
     unanswered: number;
     score: number;
     percentage: number;
-  };
+  } | null;
   questions: AttemptQuestion[];
   answers: SavedAnswers;
 }) {
@@ -66,9 +66,9 @@ export function ResultsReview({
   return (
     <div className="ex-results-page">
       <div className="ex-results-nav">
-        <Link href="/exam-prep" className="ex-back-btn">
+        <Link href={mode === "live" ? "/live-assessments" : "/exam-prep"} className="ex-back-btn">
           <ArrowLeft size={16} aria-hidden />
-          Back to Study Modules
+          {mode === "live" ? "Back to Live Assessments" : "Back to Study Modules"}
         </Link>
       </div>
 
@@ -87,7 +87,7 @@ export function ResultsReview({
           </p>
         </div>
 
-        {canReview && !isReviewMode && (
+        {canReview && result && !isReviewMode && (
           <div className="ex-results-score-block">
             <strong className="tabular">{result.percentage}%</strong>
             <span>
@@ -100,20 +100,20 @@ export function ResultsReview({
         )}
       </section>
 
-      {!canReview && !isReviewMode && (
+      {!canReview && result && !isReviewMode && (
         <section className="ex-empty-card">
           <h2>Answers saved</h2>
           <p>
             Your submission has been recorded. Your administrator will release
             scores and answer explanations after the assessment window closes.
           </p>
-          <Link href="/exam-prep" className="adm-btn-primary">
-            Return to Exam Prep
+          <Link href={mode === "live" ? "/live-assessments" : "/exam-prep"} className="adm-btn-primary">
+            {mode === "live" ? "Return to Live Assessments" : "Return to Exam Prep"}
           </Link>
         </section>
       )}
 
-      {canReview && !isReviewMode && (
+      {canReview && result && !isReviewMode && (
         <>
           <div className="ex-results-stats">
             <div className="ex-stat-tile is-correct">
@@ -134,18 +134,18 @@ export function ResultsReview({
           </div>
 
           <div className="ex-results-actions">
-            <Link href="/exam-prep" className="adm-btn-primary">
+            <Link href={mode === "live" ? "/live-assessments" : "/exam-prep"} className="adm-btn-primary">
               <RotateCcw size={15} aria-hidden />
-              Start another session
+              {mode === "live" ? "Live Assessments" : "Start another session"}
             </Link>
-            <Link href="/exam-prep?mode=review" className="ex-ghost-btn">
+            {mode !== "live" && <Link href="/exam-prep?mode=review" className="ex-ghost-btn">
               Open Review Mode
-            </Link>
+            </Link>}
           </div>
         </>
       )}
 
-      {canReview && (
+      {canReview && result && (
         <section className="ex-review-section" aria-label="Answer review">
           <div className="ex-review-bar">
             <h2>

@@ -62,6 +62,7 @@ export async function startSession(
         `SELECT r.id,q.id AS "questionId",r.stem,r.options,r.answer,r.explanation FROM mcq_assessment_items i JOIN mcq_revisions r ON r.id=i.revision_id JOIN mcq_questions q ON q.id=r.question_id WHERE i.assessment_id=$1 ORDER BY i.position`,
         [live],
       );
+      if (!questions.length) return;
       const deadline = new Date(
         Math.min(
           Date.now() + s.duration_minutes * 60000,
@@ -212,7 +213,10 @@ export async function startSession(
     );
     return row.id;
   });
-  if (id) redirect("/exam-prep/" + id);
+  if (id) {
+    if (live) revalidatePath("/live-assessments");
+    redirect("/exam-prep/" + id);
+  }
   return { error };
 }
 
@@ -297,6 +301,7 @@ export async function submitSession(id: string): Promise<{ submitted: true } | {
   // Refresh the result route even though it has the same URL as the runner.
   revalidatePath("/exam-prep/" + id);
   revalidatePath("/exam-prep");
+  revalidatePath("/live-assessments");
   return { submitted: true };
 }
 

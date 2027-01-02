@@ -141,7 +141,7 @@ export function Runner({
     useState<string[]>(initialBookmarks);
   const [flags, setFlags] = useState<string[]>([]);
   const [struck, setStruck] = useState<Record<string, number[]>>({});
-  const [status, setStatus] = useState("All answers saved");
+  const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
@@ -277,7 +277,7 @@ export function Runner({
           return;
         }
       }
-      setStatus(pending.current.size ? "Saving…" : "All answers saved");
+      setStatus(pending.current.size ? "Saving…" : "");
     });
     return queue.current;
   }
@@ -461,7 +461,7 @@ export function Runner({
         return;
       }
     }
-    router.push("/exam-prep");
+    router.push(mode === "live" ? "/live-assessments" : "/exam-prep");
   }
 
   async function handleDiscardAndExit() {
@@ -533,6 +533,7 @@ export function Runner({
   return (
     <div className="ex-runner-shell">
       <header className="ex-focus-header" aria-label="Session controls">
+        <div className="ex-focus-control-row">
         <div className="ex-focus-tools">
           <button
             type="button"
@@ -564,9 +565,7 @@ export function Runner({
         >
           <X size={21} strokeWidth={2.1} aria-hidden />
         </button>
-      </header>
-
-      {/* Status belongs to the progress ribbon, not the control-only header. */}
+        </div>
       <div className="ex-progress-bar-wrap" aria-label="Session progress">
         <div className="ex-progress-meta">
           <span className="tabular">
@@ -582,11 +581,13 @@ export function Runner({
         <div className="ex-progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={answeredCount} aria-label="Questions completed">
           <div className="ex-progress-fill" style={{ width: `${progressPct}%` }} />
         </div>
-        {!isReview && <p className={`ex-answer-save-status${status === "All answers saved" ? " is-saved" : ""}`} role="status" aria-live="polite">
-          {status === "All answers saved" && <Check size={13} aria-hidden />}
-          {restored ? status : "Restoring answers…"}
-        </p>}
+        <div className="ex-save-indicator" data-save-state={!restored ? "restoring" : status === "Saving…" ? "saving" : status ? "attention" : "saved"}>
+          {status && status !== "Saving…" && (
+            <p className="ex-answer-save-status" role="status" aria-live="polite">{status}</p>
+          )}
+        </div>
       </div>
+      </header>
 
       {/* Main Split Stage */}
       <div className={`ex-stage${navOpen ? "" : " is-nav-hidden"}`}>
@@ -880,8 +881,7 @@ export function Runner({
                 <p className="ex-modal-kicker">{modeLabel}</p>
                 <h2 id="exExitSessionTitle">Leave this session?</h2>
                 <p className="ex-modal-sub">
-                  Your answers so far ({answeredCount}/{questions.length}) can
-                  be saved so you can continue where you left off.
+                  Your answers so far ({answeredCount}/{questions.length}) can be saved so you can resume. {mode === "live" && "Your assessment timer continues running."}
                 </p>
               </div>
               <button

@@ -5463,3 +5463,10 @@ html[data-theme="dark"] .ex-home-palette-option {
   .ex-footer-controls { gap: 5px; }
   .ex-runner-shell .ex-footer-controls > button { font-size: 0.74rem; }
 }
+
+/* Keep progress in the sticky control header; no routine save-success banner. */
+.ex-runner-shell .ex-focus-header { flex-direction: column; gap: 6px; align-items: stretch; }
+.ex-focus-control-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ex-runner-shell .ex-progress-bar-wrap { padding: 0 0 4px; max-width: none; gap: 5px; }
+.ex-save-indicator:empty { display: none; }
+.ex-runner-shell .ex-answer-save-status { color: var(--ex-err-fg); margin-top: 4px; }

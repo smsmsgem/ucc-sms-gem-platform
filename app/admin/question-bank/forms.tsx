@@ -32,7 +32,7 @@ D. Centrally acting alpha-2 agonist
 Answer: A
 Explanation: Thiazide-like diuretics, ACE inhibitors, ARBs, and dihydropyridine calcium channel blockers are established first-line agents for primary hypertension.`;
 
-export function ImportForm({ courses }: { courses: Course[] }) {
+export function ImportForm({ courses, assessmentOnly = false }: { courses: Course[]; assessmentOnly?: boolean }) {
   const [state, action, pending] = useActionState(importQuestions, {});
   const [fileName, setFileName] = useState("");
   const [pasted, setPasted] = useState("");
@@ -46,6 +46,7 @@ export function ImportForm({ courses }: { courses: Course[] }) {
 
   return (
     <form action={action} className="qb-import-form">
+      {assessmentOnly && <input type="hidden" name="assessmentOnly" value="true" />}
       <div className="qb-field">
         <label htmlFor="qb-import-course">Course</label>
         <select
@@ -376,9 +377,11 @@ export function QuestionForm({
 export function SaveImportDraftsForm({
   importId,
   readyCount,
+  assessmentOnly = false,
 }: {
   importId: string;
   readyCount: number;
+  assessmentOnly?: boolean;
 }) {
   const [state, action, pending] = useActionState(saveImportDrafts, {});
   const [publishBatch, setPublishBatch] = useState(false);
@@ -404,7 +407,11 @@ export function SaveImportDraftsForm({
             checked={publishBatch}
             onChange={(e) => setPublishBatch(e.target.checked)}
           />
-          <span>Publish valid questions immediately to Exam Prep</span>
+          <span>Publish valid questions immediately</span>
+        </label>
+        <label className="qb-check qb-batch-toggle">
+          <input type="checkbox" name="assessmentOnly" defaultChecked={assessmentOnly} />
+          <span>Assessment-only questions (exclude from practice)</span>
         </label>
       </div>
 

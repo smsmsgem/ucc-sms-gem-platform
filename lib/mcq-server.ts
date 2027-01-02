@@ -81,10 +81,11 @@ export async function finalizeExpired(
   run: DatabaseQuery,
   cohort: string,
   all: boolean,
+  owner?: string,
 ) {
   const expired = await run<Attempt>(
-    `SELECT a.*,COALESCE(s.results_released,true) AS results_released FROM mcq_attempts a LEFT JOIN mcq_assessments s ON s.id=a.assessment_id WHERE a.submitted_at IS NULL AND (a.cohort_id=$1 OR $2::boolean) AND (a.deadline<=now() OR s.state='closed' OR s.closes_at<=now()) FOR UPDATE OF a`,
-    [cohort, all],
+    `SELECT a.*,COALESCE(s.results_released,true) AS results_released FROM mcq_attempts a LEFT JOIN mcq_assessments s ON s.id=a.assessment_id WHERE a.submitted_at IS NULL AND (a.cohort_id=$1 OR $2::boolean) AND ($3::uuid IS NULL OR a.owner_id=$3) AND (a.deadline<=now() OR s.state='closed' OR s.closes_at<=now()) FOR UPDATE OF a`,
+    [cohort, all, owner ?? null],
   );
   for (const row of expired) await finishAttempt(run, row);
 }

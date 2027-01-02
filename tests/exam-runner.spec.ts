@@ -21,7 +21,8 @@ async function start(page: Page, mode: "Trial" | "Exam") {
 async function assertControls(page: Page) {
   const header = page.getByLabel("Session controls");
   await expect(header.getByRole("button")).toHaveCount(3);
-  await expect(header).toHaveText("");
+  await expect(header.getByRole("progressbar")).toBeVisible();
+  await expect(header.getByText("All answers saved")).toHaveCount(0);
   const theme = (await header.getByRole("button", { name: "Choose theme" }).boundingBox())!;
   const calc = (await header.getByRole("button", { name: "Open calculator" }).boundingBox())!;
   const close = (await header.getByRole("button", { name: "Leave session" }).boundingBox())!;
@@ -55,7 +56,7 @@ test("Trial answers save immediately, survive refresh, and submit with separate 
   await page.locator(".ex-option-label").first().click();
   await expect(page.locator(".ex-option-row").first().getByRole("radio")).toBeChecked();
   await expect(page.getByLabel("Answer explanation")).toBeVisible();
-  await expect(page.locator(".ex-answer-save-status")).toHaveText("All answers saved");
+  await expect(page.locator(".ex-save-indicator")).toHaveAttribute("data-save-state", "saved");
   await page.reload();
   await expect(page.locator(".ex-option-row").first().getByRole("radio")).toBeChecked();
   await expect(page.getByLabel("Answer explanation")).toBeVisible();
@@ -85,7 +86,7 @@ test("Trial recovers a locally queued answer after a failed request and refresh"
   await page.unroute(sessionUrl);
   await page.reload();
   await expect(page.locator(".ex-option-row").first().getByRole("radio")).toBeChecked();
-  await expect(page.locator(".ex-answer-save-status")).toHaveText("All answers saved");
+  await expect(page.locator(".ex-save-indicator")).toHaveAttribute("data-save-state", "saved");
   // Verify a second reload without pending edits reads the saved server response.
   await page.reload();
   await expect(page.locator(".ex-option-row").first().getByRole("radio")).toBeChecked();
@@ -101,7 +102,7 @@ test("Timed exam retains the latest choice across refresh without revealing answ
   await expect(page.getByLabel("Time remaining")).toBeVisible();
   await page.locator(".ex-option-label").first().click();
   await page.locator(".ex-option-label").nth(1).click();
-  await expect(page.locator(".ex-answer-save-status")).toHaveText("All answers saved");
+  await expect(page.locator(".ex-save-indicator")).toHaveAttribute("data-save-state", "saved");
   await page.reload();
   await expect(page.locator(".ex-option-row").nth(1).getByRole("radio")).toBeChecked();
   await expect(page.getByLabel("Time remaining")).toBeVisible();
