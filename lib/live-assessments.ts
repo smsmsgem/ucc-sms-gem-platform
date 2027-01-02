@@ -51,10 +51,30 @@ const baseSelect = `SELECT s.*,co.name AS cohort_name,c.module,
   FROM mcq_assessments s JOIN class_courses c ON c.id=s.course_id AND c.cohort_id=s.cohort_id
   JOIN cohorts co ON co.id=s.cohort_id`;
 
+// Super administrators may monitor published assessments across cohorts, but
+// attempt creation and personal results remain scoped to their own cohort.
+const visibleAssessmentScope = "(s.cohort_id=$1 OR $2::boolean) AND s.state<>'draft'";
+const assessmentScope = (a: Account) => [a.cohort_id, a.role === "super_admin"];
+
+export async function openAssessmentSummaries(a: Account) {
+  // Lightweight, read-only dashboard feed. Never select question content,
+  // answers, participant records or attempt snapshots.
+  return query<{
+    id: string; title: string; module: string; cohort_name: string;
+    duration_minutes: number; question_count: number; closes_at: Date;
+  }>(`SELECT s.id,s.title,c.module,co.name AS cohort_name,s.duration_minutes,
+      (SELECT count(*)::integer FROM mcq_assessment_items WHERE assessment_id=s.id) AS question_count,
+      s.closes_at
+    FROM mcq_assessments s JOIN class_courses c ON c.id=s.course_id AND c.cohort_id=s.cohort_id
+    JOIN cohorts co ON co.id=s.cohort_id
+    WHERE ${visibleAssessmentScope} AND s.state='published' AND s.opens_at<=now() AND s.closes_at>now()
+    ORDER BY s.closes_at ASC,s.created_at DESC,s.id`, assessmentScope(a));
+}
+
 export async function studentAssessments(a: Account) {
   await transaction((run) => finalizeExpired(run, a.cohort_id, false, a.id));
   const [assessments, attempts] = await Promise.all([
-    query<Assessment>(baseSelect + " WHERE s.cohort_id=$1 AND s.state<>'draft' ORDER BY s.created_at DESC", [a.cohort_id]),
+    query<Assessment>(baseSelect + " WHERE " + visibleAssessmentScope + " ORDER BY s.created_at DESC", assessmentScope(a)),
     query<{
       id: string; assessment_id: string; attempt_number: number; submitted_at: Date | null;
       score: number | null; question_count: number;

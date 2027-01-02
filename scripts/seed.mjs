@@ -15,7 +15,8 @@ try {
      VALUES ('demo-a', 'DEMO-ADMIN', 'Demo Administrator', 'admin', $1),
             ('demo-b', 'DEMO-OTHER', 'Demo Student B', 'student', $1),
             ('demo-a', 'DEMO-PBL', 'Demo PBL Student', 'student', $1),
-            ('demo-a', 'DEMO-PEER', 'Demo PBL Peer', 'student', $1)
+            ('demo-a', 'DEMO-PEER', 'Demo PBL Peer', 'student', $1),
+            ('system', 'DEMO-SUPER', 'Demo Platform Administrator', 'super_admin', $1)
      ON CONFLICT (index_number) DO NOTHING`, [password]
   );
   const code = createHash('sha256').update('fictional-activation-code').digest('hex');

@@ -38,6 +38,84 @@ async function create(page:Page,title:string,publication:"Manual"|"Scheduled",op
   await expect(page.locator(".la-card").filter({has:page.getByRole("heading",{name:title,exact:true})})).toBeVisible();
 }
 
+test("live assessments appear on the dashboard and menu when published, including super-admin monitoring", async ({page,browser,request})=>{
+  test.setTimeout(120000);
+  const title="Fictional dashboard visibility";
+  await login(page,"DEMO-ADMIN");
+  await page.goto("/exam-prep");
+  await expect(page.getByText("Molecular",{exact:true}).first()).toBeVisible();
+  await page.goto("/admin/assessments");
+  await create(page,title,"Manual");
+  const adminCard=page.locator(".la-card").filter({has:page.getByRole("heading",{name:title,exact:true})});
+
+  const student=await browser.newPage({viewport:{width:390,height:844}});
+  const menu=await browser.newPage();
+  const supervisor=await browser.newPage();
+  const other=await browser.newPage();
+  try {
+    await login(student,"DEMO-PBL");
+    await login(menu,"DEMO-PBL");
+    await menu.goto("/live-assessments");
+    await login(supervisor,"DEMO-SUPER");
+    await login(other,"DEMO-OTHER");
+    const homeCard=student.locator("#homeLiveAssessments .home-live-card").filter({hasText:title});
+    const menuCard=menu.locator(".la-card").filter({has:menu.getByRole("heading",{name:title,exact:true})});
+    const supervisorCard=supervisor.locator("#homeLiveAssessments .home-live-card").filter({hasText:title});
+    const api=async(p:Page)=>p.request.get("/api/live-assessments");
+    const visible=async(p:Page)=>(await (await api(p)).json()).assessments.some((a:{title:string})=>a.title===title);
+    expect(await visible(student)).toBe(false);
+    expect(await visible(supervisor)).toBe(false);
+    await expect(homeCard).toHaveCount(0);
+    await expect(menuCard).toHaveCount(0);
+    const anonymous=await request.get("/api/live-assessments");
+    expect(anonymous.status()).toBe(401);
+    expect(anonymous.headers()["cache-control"]).toContain("no-store");
+
+    await adminCard.getByRole("button",{name:"Publish assessment"}).click();
+    await expect(adminCard.getByText("Open",{exact:true})).toBeVisible();
+    await student.bringToFront();
+    await student.evaluate(()=>window.dispatchEvent(new Event("focus")));
+    await expect(homeCard).toBeVisible({timeout:20000});
+    await expect(homeCard).toContainText("2 questions");
+    await expect(homeCard).toContainText("5 min");
+    expect(await student.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+    const href=await homeCard.getByRole("link",{name:"View assessment"}).getAttribute("href");
+    expect(href).toMatch(/^\/live-assessments#assessment-/);
+
+    await menu.bringToFront();
+    await menu.evaluate(()=>window.dispatchEvent(new Event("focus")));
+    await expect(menuCard.getByRole("button",{name:"Start assessment"})).toBeVisible({timeout:20000});
+    await supervisor.bringToFront();
+    await supervisor.evaluate(()=>window.dispatchEvent(new Event("focus")));
+    await expect(supervisorCard).toBeVisible({timeout:20000});
+    await expect(supervisorCard).toContainText("Demo cohort A");
+    await supervisor.goto(href!);
+    const crossCohort=supervisor.locator(".la-card").filter({hasText:title});
+    await expect(crossCohort.getByRole("link",{name:"Manage assessment"})).toBeVisible();
+    await expect(crossCohort.getByRole("button",{name:"Start assessment"})).toHaveCount(0);
+    expect(await visible(other)).toBe(false);
+    await other.goto("/live-assessments");
+    await expect(other.getByRole("heading",{name:title,exact:true})).toHaveCount(0);
+    const feed=await api(student);
+    expect(feed.headers()["cache-control"]).toContain("no-store");
+    expect(Object.keys((await feed.json()).assessments.find((a:{title:string})=>a.title===title)).sort()).toEqual(
+      ["closesAt","cohort","durationMinutes","id","module","questionCount","title"].sort());
+
+    await adminCard.getByRole("button",{name:"Close assessment"}).click();
+    await expect(adminCard.getByText("Closed",{exact:true})).toBeVisible();
+    await student.bringToFront();
+    await student.evaluate(()=>window.dispatchEvent(new Event("focus")));
+    await expect(homeCard).toHaveCount(0,{timeout:20000});
+    expect(await visible(student)).toBe(false);
+    await menu.bringToFront();
+    await menu.evaluate(()=>window.dispatchEvent(new Event("focus")));
+    await expect(menuCard.getByText("Closed",{exact:true})).toBeVisible({timeout:20000});
+    await expect(menuCard.getByRole("button",{name:"Start assessment"})).toHaveCount(0);
+  } finally {
+    await Promise.all([student.close(),menu.close(),supervisor.close(),other.close()]);
+  }
+});
+
 test("manual live delivery, participant analytics, release and PDF are scoped",async({page,browser},testInfo)=>{
   test.setTimeout(90000);
   await login(page,"DEMO-ADMIN");
@@ -161,6 +239,9 @@ test("scheduled assessments open by server time, future cards are not startable;
   await create(page,"Fictional scheduled open","Scheduled",time(-60000),time(3600000),false,"live-only-fixture.txt");
   const student=await browser.newPage({viewport:{width:1440,height:900}});
   await login(student,"DEMO-PBL");
+  const homeOpen=student.locator("#homeLiveAssessments .home-live-card").filter({hasText:"Fictional scheduled open"});
+  await expect(homeOpen).toBeVisible();
+  await expect(student.locator("#homeLiveAssessments .home-live-card").filter({hasText:"Fictional scheduled future"})).toHaveCount(0);
   await student.locator("#sidebar").getByRole("link",{name:"Live Assessments"}).click();
   await expect(student).toHaveURL(/\/live-assessments$/);
   const upcoming=student.locator(".la-card").filter({has:student.getByRole("heading",{name:"Fictional scheduled future"})});
