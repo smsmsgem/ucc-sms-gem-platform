@@ -3,9 +3,12 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import mammoth from "mammoth";
+import { createHash } from "node:crypto";
 import { query, transaction } from "../../../lib/db";
-import { parseQuestionText, questionDraft } from "../../../lib/mcq";
+import { questionDraft } from "../../../lib/mcq";
+import { extractImport } from "../../../lib/mcq-import-document";
+import { contentKey, courseForDraft, importBatches, IMPORT_MAX_QUESTIONS, IMPORT_FILE_BYTES, resolveCourse, type ImportCourse, type ImportDraft, type ImportMetadata } from "../../../lib/mcq-import";
+import { existingImportKeys, resolvedImages, reviewKeys, usableDraft } from "../../../lib/mcq-import-review";
 import { requireRole } from "../../../lib/session";
 
 type State = { error?: string; saved?: boolean };
@@ -24,77 +27,66 @@ export async function importQuestions(
   _: State,
   form: FormData,
 ): Promise<State> {
-  const id = uuid.safeParse(form.get("course"));
-  if (!id.success) return { error: "Choose a course." };
-  const { admin, course } = await allowedCourse(id.data);
-  if (!course) return { error: "This course is unavailable." };
-  const file = form.get("file");
-  const pasted = String(form.get("pastedQuestions") ?? "").trim();
-  if (pasted && file instanceof File && file.size) {
-    return {
-      error: "Choose one source: upload a document or paste question text.",
-    };
-  }
-  let text = pasted;
-  let source = "Pasted questions";
-  if (!pasted) {
-    if (!(file instanceof File) || !file.size || file.size > 3_000_000)
-      return { error: "Choose a Word, PDF or text file up to 3 MB." };
-    const bytes = Buffer.from(await file.arrayBuffer());
-    const extension = file.name.toLowerCase().split(".").pop();
-    try {
-      if (extension === "docx" && bytes[0] === 80 && bytes[1] === 75) {
-        text = (await mammoth.extractRawText({ buffer: bytes })).value;
-      } else if (
-        extension === "pdf" &&
-        bytes.subarray(0, 5).toString() === "%PDF-"
-      ) {
-        const { PDFParse } = await import("pdf-parse");
-        const { getData } = await import("pdf-parse/worker");
-        PDFParse.setWorker(getData());
-        const parser = new PDFParse({ data: bytes });
-        try {
-          text = (await parser.getText()).text;
-        } finally {
-          await parser.destroy();
-        }
-      } else if (extension === "txt" && !bytes.includes(0)) {
-        text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-      } else
-        return {
-          error:
-            extension === "doc"
-              ? "Save this Word document as .docx and upload it again."
-              : "Use a .docx, .pdf or UTF-8 .txt file.",
-        };
-    } catch {
-      return {
-        error:
-          "This document could not be read. Try exporting it again or use a text document.",
-      };
-    }
-    source = file.name.slice(0, 160);
-  }
-  if (text.trim().length < 10)
-    return {
-      error:
-        "No readable question text was found. Scanned PDFs need OCR or a text export.",
-    };
-  if (text.length > 400_000)
-    return {
-      error: "Split this document into smaller batches of up to 200 questions.",
-    };
-  const drafts = parseQuestionText(text);
-  if (!drafts.length || drafts.length > 200)
-    return {
-      error:
-        "No questions could be separated. Number questions and label choices A–F.",
-    };
-  const [saved] = await query<{ id: string }>(
-    "INSERT INTO mcq_imports (owner_id,course_id,source,extracted_text,drafts) VALUES ($1,$2,$3,$4,$5) RETURNING id",
-    [admin.id, course.id, source, text, JSON.stringify(drafts)],
+  const admin = await requireRole("admin");
+  const fallbackId = String(form.get("course") ?? "");
+  if (fallbackId && !uuid.safeParse(fallbackId).success) return { error: "Choose a valid fallback course." };
+  const courses = await query<ImportCourse & { cohort_id: string }>(
+    "SELECT id,module,name,cohort_id FROM class_courses WHERE cohort_id=$1 OR $2::boolean ORDER BY module,name,id",
+    [admin.cohort_id, admin.role === "super_admin"],
   );
-  redirect("/admin/question-bank?import=" + saved.id + (form.get("assessmentOnly") === "true" ? "&assessment=1" : ""));
+  const fallback = courses.find(c => c.id === fallbackId);
+  if (fallbackId && !fallback) return { error: "This course is unavailable." };
+  const cohort = fallback?.cohort_id ?? admin.cohort_id;
+  const scopedCourses = courses.filter(c => c.cohort_id === cohort);
+  const anchor = fallback ?? scopedCourses[0];
+  if (!anchor) return { error: "Create a module and discipline for this cohort first." };
+  const uploaded = form.get("file");
+  const file = uploaded instanceof File && uploaded.size ? uploaded : null;
+  const pasted = String(form.get("pastedQuestions") ?? "").trim();
+  if (file && pasted) return { error: "Choose one source: a file or pasted text." };
+  if (!file && !pasted) return { error: "Choose a document or paste questions." };
+  if (file && file.size > IMPORT_FILE_BYTES) return { error: "Choose a file up to 3 MB." };
+  const assessmentOnly = form.get("assessmentOnly") === "true";
+  const suffix = assessmentOnly ? "&assessment=1" : "";
+  const fingerprint = createHash("sha256")
+    .update("gem-import-v2\0" + fallbackId + "\0" + cohort + "\0" + assessmentOnly + "\0" + (file?.name.split(".").pop()?.toLowerCase() ?? "paste") + "\0")
+    .update(file ? Buffer.from(await file.arrayBuffer()) : pasted).digest("hex");
+  const source = file ? file.name.slice(0, 160) : "Pasted questions";
+  let batchId: string;
+  try {
+    // Persisted source fingerprints let the admin reopen an interrupted review
+    // without extracting or storing the same file a second time.
+    const [prior] = await query<{ id: string }>(
+      "SELECT id FROM mcq_imports WHERE owner_id=$1 AND metadata->>'fingerprint'=$2 ORDER BY created_at DESC LIMIT 1",
+      [admin.id, fingerprint],
+    );
+    if (prior) batchId = prior.id;
+    else {
+      const extracted = await extractImport(file, pasted);
+      const drafts = extracted.drafts.map(draft => ({
+        ...draft, courseId: resolveCourse(draft, scopedCourses, fallback),
+      }));
+      const metadata: ImportMetadata = { fingerprint, images: extracted.images, warnings: extracted.warnings, assessmentOnly };
+      batchId = await transaction(async run => {
+        // Serialize imports for this owner to make retry/re-upload idempotent.
+        await run("SELECT id FROM accounts WHERE id=$1 FOR UPDATE", [admin.id]);
+        const [existing] = await run<{ id: string }>(
+          "SELECT id FROM mcq_imports WHERE owner_id=$1 AND metadata->>'fingerprint'=$2 LIMIT 1",
+          [admin.id, fingerprint],
+        );
+        if (existing) return existing.id;
+        const [saved] = await run<{ id: string }>(
+          "INSERT INTO mcq_imports (owner_id,course_id,source,extracted_text,drafts,metadata) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
+          [admin.id, anchor.id, source, extracted.text, JSON.stringify(drafts), JSON.stringify(metadata)],
+        );
+        await run("INSERT INTO mcq_audit(actor_id,action,target_id) VALUES($1,'import.stage',$2)", [admin.id,saved.id]);
+        return saved.id;
+      });
+    }
+  } catch (error) {
+    return { error: error instanceof Error && !/column|relation|syntax|database|violat/i.test(error.message) ? error.message : "Import could not be saved. Please try again." };
+  }
+  redirect("/admin/question-bank?import=" + batchId + suffix);
 }
 
 export async function saveQuestion(_: State, form: FormData): Promise<State> {
@@ -142,6 +134,8 @@ export async function saveQuestion(_: State, form: FormData): Promise<State> {
   const item = data.data;
   const saved = await transaction(async (run) => {
     let questionId = id.data;
+    let images: string[] = [];
+    await run("SELECT id FROM class_courses WHERE id=$1 FOR UPDATE", [course.id]);
     const importId = String(form.get("importId") ?? "");
     const position = Number(form.get("position"));
     if (importId) {
@@ -149,26 +143,36 @@ export async function saveQuestion(_: State, form: FormData): Promise<State> {
         !uuid.safeParse(importId).success ||
         !Number.isInteger(position) ||
         position < 0 ||
-        position >= 200
+        position >= IMPORT_MAX_QUESTIONS
       )
         return false;
-      const [batch] = await run<{ id: string }>(
-        "SELECT id FROM mcq_imports WHERE id=$1 AND owner_id=$2 AND course_id=$3 FOR UPDATE",
-        [importId, admin.id, course.id],
+      const [batch] = await run<{ id: string; drafts: ImportDraft[]; metadata: ImportMetadata }>(
+        `SELECT i.id,i.drafts,i.metadata FROM mcq_imports i JOIN class_courses c ON c.id=i.course_id
+          WHERE i.id=$1 AND i.owner_id=$2 AND c.cohort_id=$3 FOR UPDATE OF i`,
+        [importId, admin.id, course.cohort_id],
       );
-      if (!batch) return false;
+      if (!batch || !batch.drafts[position] || questionId) return false;
+      const draft = batch.drafts[position];
+      const permitted = new Set([...(draft.imageIds ?? []), ...(draft.candidateImageIds ?? [])]);
+      const selected = form.getAll("image").map(String);
+      if (selected.some(id => !permitted.has(id))) return false;
+      images = resolvedImages(batch.metadata, selected);
       const existing = await run(
         "SELECT id FROM mcq_questions WHERE import_id=$1 AND import_position=$2",
         [importId, position],
       );
       if (existing.length) return "duplicate";
+      const keys = await existingImportKeys(run, course.cohort_id, [{ ...item, courseId: course.id }], course.id);
+      if (keys.has(contentKey(item,course.id))) return "duplicate";
     }
     if (questionId) {
-      const [existing] = await run<{ id: string }>(
-        "SELECT id FROM mcq_questions WHERE id=$1 AND cohort_id=$2 FOR UPDATE",
+      const [existing] = await run<{ id: string; images: string[] }>(
+        "SELECT q.id,r.images FROM mcq_questions q JOIN mcq_revisions r ON q.current_revision=r.id WHERE q.id=$1 AND q.cohort_id=$2 FOR UPDATE OF q",
         [questionId, course.cohort_id],
       );
       if (!existing) return false;
+      const selected = new Set(form.getAll("image").map(String));
+      images = (existing.images ?? []).filter((_,index) => selected.has("saved-" + index));
       await run(
         "UPDATE mcq_questions SET course_id=$2,topic=$3,source=$4,status=$5,practice_enabled=$6 WHERE id=$1",
         [questionId, course.id, topic.data, source.data, status, practice],
@@ -189,13 +193,14 @@ export async function saveQuestion(_: State, form: FormData): Promise<State> {
       questionId = question.id;
     }
     const [revision] = await run<{ id: string }>(
-      "INSERT INTO mcq_revisions (question_id,stem,options,answer,explanation) VALUES ($1,$2,$3,$4,$5) RETURNING id",
+      "INSERT INTO mcq_revisions (question_id,stem,options,answer,explanation,images) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
       [
         questionId,
         item.stem,
         JSON.stringify(item.options),
         item.answer,
         item.explanation,
+        JSON.stringify(images),
       ],
     );
     await run(
@@ -215,7 +220,7 @@ export async function saveQuestion(_: State, form: FormData): Promise<State> {
   if (saved === "duplicate")
     return {
       error:
-        "This import item is already saved. Edit it in Saved questions below.",
+        "This import item or an identical question is already saved. Edit it in Saved questions below.",
     };
   if (!saved) return { error: "This question is unavailable." };
   revalidatePath("/admin/question-bank");
@@ -259,88 +264,53 @@ export async function saveImportDrafts(
 
   const count = await transaction(async (run) => {
     const [batch] = await run<{
-      course_id: string;
-      cohort_id: string;
-      source: string;
-      drafts: unknown[];
+      course_id: string; cohort_id: string; source: string; drafts: ImportDraft[]; metadata: ImportMetadata;
     }>(
-      `SELECT i.course_id,c.cohort_id,i.source,i.drafts
+      `SELECT i.course_id,c.cohort_id,i.source,i.drafts,i.metadata
        FROM mcq_imports i JOIN class_courses c ON c.id=i.course_id
-       WHERE i.id=$1 AND i.owner_id=$2 AND (c.cohort_id=$3 OR $4::boolean)
-       FOR UPDATE OF i`,
+       WHERE i.id=$1 AND i.owner_id=$2 AND (c.cohort_id=$3 OR $4::boolean)`,
       [id.data, admin.id, admin.cohort_id, admin.role === "super_admin"],
     );
     if (!batch) return null;
-
+    const ids = [...new Set(batch.drafts.map(draft => courseForDraft(draft, batch.course_id)).filter((v): v is string => !!v))].sort();
+    const authorized = new Set((await run<{ id: string }>(
+      "SELECT id FROM class_courses WHERE cohort_id=$1 AND id=ANY($2::uuid[]) ORDER BY id FOR UPDATE",
+      [batch.cohort_id, ids],
+    )).map(c => c.id));
+    // Lock order matches individual saving (course then import) to prevent races.
+    await run("SELECT id FROM mcq_imports WHERE id=$1 FOR UPDATE", [id.data]);
     const saved = await run<{ import_position: number }>(
-      "SELECT import_position FROM mcq_questions WHERE import_id=$1",
-      [id.data],
+      "SELECT import_position FROM mcq_questions WHERE import_id=$1", [id.data],
     );
-    const savedPositions = new Set(saved.map((row) => row.import_position));
-    const stemKey = (stem: string) =>
-      stem.trim().replace(/\s+/g, " ").toLowerCase();
-    const drafts = batch.drafts.map((draft) => questionDraft.safeParse(draft));
-    const frequencies = new Map<string, number>();
-    for (const raw of batch.drafts) {
-      if (
-        typeof raw !== "object" ||
-        raw === null ||
-        !("stem" in raw) ||
-        typeof raw.stem !== "string"
-      )
-        continue;
-      const key = stemKey(raw.stem);
-      frequencies.set(key, (frequencies.get(key) ?? 0) + 1);
-    }
-    const matches = await run<{ key: string }>(
-      `SELECT DISTINCT lower(trim(regexp_replace(r.stem, '[[:space:]]+', ' ', 'g'))) AS key
-       FROM mcq_questions q JOIN mcq_revisions r ON r.id=q.current_revision
-       WHERE q.course_id=$1 AND q.cohort_id=$2
-         AND lower(trim(regexp_replace(r.stem, '[[:space:]]+', ' ', 'g')))=ANY($3::text[])`,
-      [batch.course_id, batch.cohort_id, [...frequencies.keys()]],
-    );
-    const existing = new Set(matches.map((row) => row.key));
-    const targetStatus = publishBatch ? "published" : "draft";
-    const auditAction = publishBatch ? "question.publish" : "question.save";
+    const savedPositions = new Set(saved.map(row => row.import_position));
+    const frequencies = reviewKeys(batch.drafts, batch.course_id);
+    const existing = await existingImportKeys(run, batch.cohort_id, batch.drafts, batch.course_id);
+    const status = publishBatch ? "published" : "draft";
     let count = 0;
-    for (const [position, parsed] of drafts.entries()) {
-      if (!parsed.success || savedPositions.has(position)) continue;
+    // Keep document order and use MedNexus's 25-question save grouping.
+    const positions = batch.drafts.map((draft, position) => ({ draft, position }));
+    for (const group of importBatches(positions)) for (const { draft, position } of group) {
+      const courseId = courseForDraft(draft, batch.course_id);
+      if (!courseId || !authorized.has(courseId) || savedPositions.has(position) || !usableDraft(draft)) continue;
+      const parsed = questionDraft.safeParse(draft);
+      if (!parsed.success) continue;
       const item = parsed.data;
-      const key = stemKey(item.stem);
+      const key = contentKey(item, courseId);
       if (frequencies.get(key) !== 1 || existing.has(key)) continue;
+      const images = resolvedImages(batch.metadata, draft.imageIds ?? []);
       const [question] = await run<{ id: string }>(
         `INSERT INTO mcq_questions (cohort_id,course_id,created_by,topic,source,status,practice_enabled,import_id,import_position)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
-        [
-          batch.cohort_id,
-          batch.course_id,
-          admin.id,
-          topic.data,
-          batch.source,
-          targetStatus,
-          practiceEnabled,
-          id.data,
-          position,
-        ],
+        [batch.cohort_id, courseId, admin.id, topic.data, batch.source, status, practiceEnabled, id.data, position],
       );
       const [revision] = await run<{ id: string }>(
-        "INSERT INTO mcq_revisions (question_id,stem,options,answer,explanation) VALUES ($1,$2,$3,$4,$5) RETURNING id",
-        [
-          question.id,
-          item.stem,
-          JSON.stringify(item.options),
-          item.answer,
-          item.explanation,
-        ],
+        "INSERT INTO mcq_revisions (question_id,stem,options,answer,explanation,images) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
+        [question.id, item.stem, JSON.stringify(item.options), item.answer, item.explanation, JSON.stringify(images)],
       );
-      await run("UPDATE mcq_questions SET current_revision=$2 WHERE id=$1", [
-        question.id,
-        revision.id,
-      ]);
-      await run(
-        "INSERT INTO mcq_audit(actor_id,action,target_id) VALUES($1,$2,$3)",
-        [admin.id, auditAction, question.id],
-      );
+      await run("UPDATE mcq_questions SET current_revision=$2 WHERE id=$1", [question.id, revision.id]);
+      await run("INSERT INTO mcq_audit(actor_id,action,target_id) VALUES($1,$2,$3)",
+        [admin.id, publishBatch ? "question.publish" : "question.save", question.id]);
+      existing.add(key);
       count++;
     }
     return count;

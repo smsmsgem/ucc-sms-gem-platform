@@ -94,10 +94,8 @@ test("admin import review → practice → timed exam → controlled live assess
   await page.getByLabel("Topic for this batch").fill("Basic arithmetic");
   await page.getByRole("button", { name: "Save valid drafts" }).click();
   await expect(page.getByText("1 draft saved.", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Save valid drafts" }).click();
-  await expect(
-    page.getByText("0 drafts saved.", { exact: true }),
-  ).toBeVisible();
+  // A completed review has no remaining valid new records; repeat saves are disabled.
+  await expect(page.getByRole("button", { name: "Save valid drafts" })).toBeDisabled();
 
   await page.goto("/admin/question-bank");
   await page

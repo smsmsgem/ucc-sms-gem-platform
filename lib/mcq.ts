@@ -6,6 +6,7 @@ export const questionDraft = z
     options: z.array(z.string().trim().min(1).max(2000)).min(2).max(6),
     answer: z.number().int().min(0).max(5),
     explanation: z.string().trim().max(6000).default(""),
+    images: z.array(z.string()).max(50).optional(),
   })
   .refine(
     (item) => item.answer < item.options.length,
@@ -28,6 +29,7 @@ export type PublicQuestion = {
   questionId: string;
   stem: string;
   options: string[];
+  images?: string[];
 };
 export type SavedAnswers = Record<string, number>;
 
@@ -52,70 +54,13 @@ export function grade(
 export function studentQuestions(
   questions: AttemptQuestion[],
 ): PublicQuestion[] {
-  return questions.map(({ id, questionId, stem, options }) => ({
+  return questions.map(({ id, questionId, stem, options, images }) => ({
     id,
     questionId,
     stem,
     options,
+    ...(images?.length ? { images } : {}),
   }));
 }
 
-export function parseQuestionText(text: string) {
-  const blocks = text
-    .replace(/\r/g, "")
-    .replace(/^-- \d+ of \d+ --$/gm, "")
-    .split(/\n(?=\s*(?:Q(?:uestion)?\s*)?\d+[.)]\s+)/i);
-  return blocks
-    .map((block) => {
-      const lines = block
-        .trim()
-        .split("\n")
-        .map((line) => line.trim())
-        .filter(Boolean);
-      let stem = "";
-      const options: string[] = [];
-      let labelsValid = true;
-      let answer = -1,
-        explanation = "";
-      for (const line of lines) {
-        const option = line.match(/^(\*?)\s*\(?([A-F])\)?[.)]\s*(.+)$/i);
-        const key = line.match(
-          /^(?:correct\s+answer|correct\s+option|answer|ans|key)\s*[:\-]\s*\(?([A-F])\)?\b/i,
-        );
-        const rationale = line.match(
-          /^(?:explanation|rationale|discussion|note)\s*[:\-]\s*(.*)$/i,
-        );
-        if (key) {
-          answer = key[1].toUpperCase().charCodeAt(0) - 65;
-        } else if (rationale) {
-          explanation = rationale[1];
-        } else if (option) {
-          const letterIdx = option[2].toUpperCase().charCodeAt(0) - 65;
-          if (letterIdx !== options.length) labelsValid = false;
-          let optText = option[3].trim();
-          const hasStar =
-            Boolean(option[1]) ||
-            /\s*\(\s*correct\s*\)\s*$/i.test(optText) ||
-            /\s*\*\s*$/.test(optText);
-          if (hasStar && answer === -1) {
-            answer = letterIdx;
-            optText = optText
-              .replace(/\s*\(\s*correct\s*\)\s*$/i, "")
-              .replace(/\s*\*\s*$/, "")
-              .trim();
-          }
-          options.push(optText);
-        } else if (!options.length) {
-          stem +=
-            (stem ? "\n" : "") +
-            line.replace(/^(?:Q(?:uestion)?\s*)?\d+[.)]\s*/i, "");
-        } else if (explanation) {
-          explanation += "\n" + line;
-        } else {
-          options[options.length - 1] += "\n" + line;
-        }
-      }
-      return { stem, options, answer: labelsValid ? answer : -1, explanation };
-    })
-    .filter((item) => item.stem || item.options.length);
-}
+export { parseQuestionText } from "./mcq-import";

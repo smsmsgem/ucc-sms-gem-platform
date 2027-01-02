@@ -13,8 +13,11 @@ import {
 import { useActionState, useRef, useState } from "react";
 import { importQuestions, saveImportDrafts, saveQuestion } from "./actions";
 import type { DraftQuestion } from "../../../lib/mcq";
+import type { ImportImage } from "../../../lib/mcq-import";
 
-export type Course = { id: string; name: string; module: string };
+export type Course = { id: string; name: string; module: string; cohort_id?: string };
+
+const FORMAT_PROMPT = "Reformat every original MCQ without creating, solving, changing, or omitting any question. Preserve question and option order, explicit answer keys, explanations, and embedded images. Add MODULE: and DISCIPLINE: headings using only source categories. Change headings only when categories change. Number questions continuously. Use A.–F. options, Answer: [letter] and Explanation: [source rationale]. Leave absent answers or explanations empty. Return a DOCX or UTF-8 text document.";
 
 const SAMPLE_QUESTIONS = `1. Which cranial nerve exits the skull through the stylomastoid foramen?
 A. Trigeminal nerve (CN V)
@@ -36,6 +39,7 @@ export function ImportForm({ courses, assessmentOnly = false }: { courses: Cours
   const [state, action, pending] = useActionState(importQuestions, {});
   const [fileName, setFileName] = useState("");
   const [pasted, setPasted] = useState("");
+  const [copied, setCopied] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const modules = [...new Set(courses.map((c) => c.module))].sort();
 
@@ -48,13 +52,14 @@ export function ImportForm({ courses, assessmentOnly = false }: { courses: Cours
     <form action={action} className="qb-import-form">
       {assessmentOnly && <input type="hidden" name="assessmentOnly" value="true" />}
       <div className="qb-field">
-        <label htmlFor="qb-import-course">Course</label>
+        <label htmlFor="qb-import-course">Fallback course (optional)</label>
         <select
           id="qb-import-course"
           aria-label="Course"
           name="course"
-          required
+          defaultValue=""
         >
+          <option value="">Use document module and discipline tags</option>
           {modules.map((module) => (
             <optgroup key={module} label={module}>
               {courses
@@ -77,7 +82,7 @@ export function ImportForm({ courses, assessmentOnly = false }: { courses: Cours
             </span>
             <div>
               <strong>Upload document</strong>
-              <small>.docx, .pdf, or UTF-8 .txt · up to 3 MB</small>
+              <small>.docx, .pdf, .txt, .md, .json · up to 3 MB</small>
             </div>
           </div>
 
@@ -88,7 +93,7 @@ export function ImportForm({ courses, assessmentOnly = false }: { courses: Cours
               id="qb-import-file"
               type="file"
               name="file"
-              accept=".docx,.pdf,.txt"
+              accept=".docx,.pdf,.txt,.md,.json"
               onChange={(e) => {
                 const picked = e.target.files?.[0]?.name ?? "";
                 setFileName(picked);
@@ -112,8 +117,7 @@ export function ImportForm({ courses, assessmentOnly = false }: { courses: Cours
             </div>
           ) : (
             <p className="qb-drop-hint">
-              Choose a Word, PDF, or text file with numbered questions and A–F
-              options. Scanned PDFs need OCR first.
+              Upload numbered questions with A–F choices. Embed images in Word or PDF. Scanned PDFs need OCR first.
             </p>
           )}
         </div>
@@ -139,22 +143,21 @@ export function ImportForm({ courses, assessmentOnly = false }: { courses: Cours
           <textarea
             id="qb-import-paste"
             name="pastedQuestions"
-            maxLength={400000}
+            maxLength={200000}
             rows={7}
             value={pasted}
             onChange={(e) => {
               setPasted(e.target.value);
               if (e.target.value.trim()) clearFile();
             }}
-            placeholder={"1. Question stem...\nA. First choice\nB. Second choice\nC. Third choice\nD. Fourth choice\nAnswer: B\nExplanation: Short rationale."}
+            placeholder={"MODULE: Musculoskeletal\nDISCIPLINE: Anatomy\n\n1. Question stem...\nA. First choice\nB. Second choice\nC. Third choice\nD. Fourth choice\nAnswer: B\nExplanation: Short rationale."}
           />
         </div>
       </div>
 
       <div className="qb-import-foot">
         <p className="qb-muted-note">
-          Up to 200 questions per batch · supports A./(A)/A) options, Answer:/Key:,
-          and Explanation:/Rationale: blocks.
+          Up to 1,000 questions · 200,000 characters · explicit module/discipline headings and A–F choices. Unknown categories and missing answers require review.
         </p>
         <button
           type="submit"
@@ -166,6 +169,13 @@ export function ImportForm({ courses, assessmentOnly = false }: { courses: Cours
         </button>
       </div>
 
+      <details className="qb-disclosure">
+        <summary>AI formatting instructions</summary>
+        <p className="qb-muted-note">{FORMAT_PROMPT}</p>
+        <button type="button" className="ex-ghost-btn" onClick={async () => {
+          try { await navigator.clipboard.writeText(FORMAT_PROMPT + "\n\nMODULE: Musculoskeletal\nDISCIPLINE: Anatomy\n\n1. Question text\nA. First choice\nB. Second choice\nAnswer: B\nExplanation: Original rationale"); setCopied(true); } catch { setCopied(false); }
+        }}>{copied ? "Copied" : "Copy formatting prompt"}</button>
+      </details>
       {state.error && (
         <p className="ex-alert" role="alert">
           {state.error}
@@ -183,6 +193,9 @@ export function QuestionForm({
   source = "",
   importId = "",
   position = 0,
+  sourceImages = [],
+  selectedImageIds = [],
+  requireImageReview = false,
 }: {
   courses: Course[];
   course?: string;
@@ -190,6 +203,9 @@ export function QuestionForm({
   source?: string;
   importId?: string;
   position?: number;
+  sourceImages?: ImportImage[];
+  selectedImageIds?: string[];
+  requireImageReview?: boolean;
   initial?: Partial<DraftQuestion> & {
     topic?: string;
     practice_enabled?: boolean;
@@ -200,6 +216,7 @@ export function QuestionForm({
   const [optionsText, setOptionsText] = useState(
     initial?.options?.join("\n") ?? "",
   );
+  const imageChoices = sourceImages.length ? sourceImages : (initial?.images ?? []).map((dataUri,index) => ({ id: "saved-" + index, dataUri }));
   const optionCount = optionsText
     .split("\n")
     .map((line) => line.trim())
@@ -218,9 +235,10 @@ export function QuestionForm({
           <select
             aria-label="Course"
             name="course"
-            defaultValue={course}
+            defaultValue={course ?? ""}
             required
           >
+            <option value="">Choose module / discipline</option>
             {modules.map((module) => (
               <optgroup key={module} label={module}>
                 {courses
@@ -259,6 +277,17 @@ export function QuestionForm({
         />
       </label>
 
+      {!!imageChoices.length && <fieldset className="qb-image-review">
+        <legend>Question images</legend>
+        {requireImageReview && <p className="qb-muted-note">Check each source image that belongs to this question. Leave the others unchecked.</p>}
+        <div className="qb-image-grid">
+          {imageChoices.map((image,index) => <label className="qb-image-option" key={image.id}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={image.dataUri} alt={"Source image " + (index + 1)} loading="lazy" />
+            <span><input type="checkbox" name="image" value={image.id} defaultChecked={selectedImageIds.includes(image.id) || image.id.startsWith("saved-")} /> Include image {index + 1}</span>
+          </label>)}
+        </div>
+      </fieldset>}
       <label className="qb-field">
         <span className="qb-field-row">
           <span>Options — one per line</span>
@@ -418,8 +447,7 @@ export function SaveImportDraftsForm({
       <div className="qb-batch-foot">
         <p className="qb-muted-note">
           {readyCount} valid {readyCount === 1 ? "question" : "questions"} ready.
-          Repeated stems and items needing correction are skipped for individual
-          review.
+          Duplicates, unmapped courses, uncertain images and incomplete questions are skipped for individual review.
         </p>
         <button
           type="submit"
